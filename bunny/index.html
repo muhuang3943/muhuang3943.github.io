@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>兔兔拔萝卜 联机版</title>
-<meta name="claude:search" content="一个可爱的兔子拔萝卜对战小游戏：在萝卜田里连续点击成熟的红萝卜把它拔出来，谁先点满就算谁的。可以单人和电脑兔子抢，也可以用房间号和朋友在两部手机上联机对战。拔到白萝卜会扣分。单人共十关，每关一分钟，越往后萝卜坑越多、长得越快，成绩记入本机排行榜。属于手速点击、抢夺类休闲游戏。">
+<meta name="claude:search" content="一个可爱的兔子拔萝卜对战小游戏：在萝卜田里连续点击成熟的红萝卜把它拔出来，谁先点满就算谁的。可以单人和电脑兔子抢，也可以用房间号和朋友在两部手机上联机对战。拔到白萝卜会扣分，彩色萝卜加 25 分。单人共十关，每关一分钟，越往后萝卜坑越多、长得越快，成绩记入本机排行榜。属于手速点击、抢夺类休闲游戏。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -93,6 +93,7 @@ tr.me td{background:#ffe3ee;font-weight:700}
 </header>
 <div class="goal"><i id="goalBar" style="width:0"></i><span id="goalTxt">过关目标 0 / 60</span></div>
 <div id="field"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset=".25" stop-color="#ffb000"/><stop offset=".5" stop-color="#4cc96b"/><stop offset=".75" stop-color="#3fa7ff"/><stop offset="1" stop-color="#a55bff"/></linearGradient></defs></svg>
 
 <div class="ov" id="ov"><div class="card" id="card"></div></div>
 
@@ -102,7 +103,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const field=$('field');
 const TAPS=3,MAXLV=10,KEY='bunny-board-v1',ROUND=60;
-const LV=n=>({holes:6+(n-1)*2,grow:Math.max(.8,2.6-(n-1)*.2),ready:Math.max(1.8,3.6-(n-1)*.2),white:Math.min(.45,.15+(n-1)*.033),ai:2.6+(n-1)*.5,goal:60+(n-1)*25,active:5});
+const LV=n=>({holes:6+(n-1)*2,grow:Math.max(.8,2.6-(n-1)*.2),ready:Math.max(1.8,3.6-(n-1)*.2),white:Math.min(.48,.18+(n-1)*.033),rainbow:.06,ai:2.6+(n-1)*.5,goal:60+(n-1)*25,active:5});
 
 function bunny(col,inner){return `<ellipse cx="20" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="40" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="20" cy="17" rx="3" ry="10" fill="${inner}"/><ellipse cx="40" cy="17" rx="3" ry="10" fill="${inner}"/><circle cx="30" cy="38" r="19" fill="${col}"/><circle cx="23" cy="35" r="3" fill="#3a2a20"/><circle cx="37" cy="35" r="3" fill="#3a2a20"/><circle cx="24" cy="34" r="1" fill="#fff"/><circle cx="38" cy="34" r="1" fill="#fff"/><circle cx="18" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><circle cx="42" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><path d="M27 41 q3 3 6 0" stroke="#3a2a20" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="30" cy="40" rx="2" ry="1.4" fill="#ff79a8"/>`}
 $('avMe').innerHTML=bunny('#fff','#ffb3cc');$('avAi').innerHTML=bunny('#c9d6e6','#9fb3cc');
@@ -116,14 +117,14 @@ try{board=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){board=[]}
 function plant(h){
   const soil=`<ellipse cx="50" cy="74" rx="42" ry="16" fill="#5e3b25"/><ellipse cx="50" cy="72" rx="38" ry="12" fill="#3f2616"/>`;
   if(h.st==='empty')return soil+`<ellipse cx="50" cy="86" rx="40" ry="6" fill="#8a5a3b" opacity=".6"/>`;
-  const body=h.white?'#fbfbf4':'#ff7a1a',shade=h.white?'#d9ddd0':'#d95e0a';
+  const body=h.kind===1?'#fbfbf4':h.kind===2?'url(#rb)':'#ff7a1a',shade=h.kind===1?'#d9ddd0':h.kind===2?'#7a3fd1':'#d95e0a';
   let g='';
   if(h.st==='grow'){const k=Math.min(1,h.t/h.dur),s=.35+k*.55;
     g=`<g class="plant" transform="translate(50 70) scale(${s}) translate(-50 -70)"><path d="M50 70 C40 50 32 40 34 28 C44 36 48 50 50 70Z" fill="#4caf3a"/><path d="M50 70 C60 50 68 40 66 28 C56 36 52 50 50 70Z" fill="#5fc248"/><path d="M50 70 C48 50 50 36 50 22 C54 36 54 50 50 70Z" fill="#3e9a2e"/></g>`}
   else{const lift=-(Math.max(h.p[0],h.p[1])/TAPS)*16;
     g=`<g class="plant" transform="translate(0 ${lift})"><path d="M50 62 C38 40 26 32 26 16 C40 24 47 40 50 62Z" fill="#4caf3a"/><path d="M50 62 C62 40 74 32 74 16 C60 24 53 40 50 62Z" fill="#5fc248"/><path d="M50 62 C46 40 48 24 50 8 C55 24 55 40 50 62Z" fill="#3e9a2e"/>
     <path d="M34 66 Q34 58 50 58 Q66 58 66 66 Q62 84 50 92 Q38 84 34 66Z" fill="${body}"/><path d="M50 58 Q66 58 66 66 Q62 84 50 92 Q60 76 58 62Z" fill="${shade}" opacity=".7"/>
-    <path d="M40 68 h6 M43 76 h5" stroke="${shade}" stroke-width="2" stroke-linecap="round"/><ellipse cx="42" cy="63" rx="4" ry="2" fill="#fff" opacity=".5"/></g>
+    <path d="M40 68 h6 M43 76 h5" stroke="${shade}" stroke-width="2" stroke-linecap="round"/><ellipse cx="42" cy="63" rx="4" ry="2" fill="#fff" opacity=".5"/>${h.kind===2?'<path d="M72 46 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#fff36b" stroke="#fff" stroke-width="1"/><path d="M26 58 l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z" fill="#fff36b"/>':''}</g>
     <path d="M10 74 Q50 98 90 74 Q90 92 50 92 Q10 92 10 74Z" fill="#5e3b25"/>`}
   let ring='';
   if(h.st==='ready'){const C=2*Math.PI*46,a=Math.min(1,h.p[ME]/TAPS),b=Math.min(1,h.p[1-ME]/TAPS),lt=h.t/h.dur;
@@ -141,13 +142,13 @@ const fro=new ResizeObserver(layout);fro.observe(field);
 
 function buildField(n){holes=[];field.innerHTML='';
   for(let i=0;i<n;i++){const b=document.createElement('button');b.className='hole';b.setAttribute('aria-label','萝卜坑 '+(i+1));
-    const h={i,el:b,st:'empty',t:0,dur:1,white:false,p:[0,0],cool:Math.random()*1.5,key:''};
+    const h={i,el:b,st:'empty',t:0,dur:1,kind:0,p:[0,0],cool:Math.random()*1.5,key:''};
     b.addEventListener('pointerdown',e=>{e.preventDefault();onTap(h)});
     b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onTap(h)}});
     holes.push(h);field.appendChild(b);render(h)}layout()}
 function render(h){h.el.innerHTML=`<svg viewBox="0 0 100 100">${plant(h)}</svg>`;h.el.classList.toggle('ready',h.st==='ready')}
 function flash(h){h.el.classList.add('tap');setTimeout(()=>h.el.classList.remove('tap'),70)}
-function popFor(h,pts,who){const s=document.createElement('span');s.className='pop';s.textContent=(pts>0?'+':'')+pts;s.style.color=who===ME?(pts>0?'#e8457f':'#e5484d'):'#4a6a94';h.el.appendChild(s);setTimeout(()=>s.remove(),900)}
+function popFor(h,pts,who){const s=document.createElement('span');s.className='pop';s.textContent=(pts>0?'+':'')+pts;s.style.color=pts>=25?'#b026d3':who===ME?(pts>0?'#e8457f':'#e5484d'):'#4a6a94';h.el.appendChild(s);setTimeout(()=>s.remove(),900)}
 
 /* a tap from this screen */
 function onTap(h){if(!G||G.state!=='play'||h.st!=='ready')return;
@@ -155,20 +156,20 @@ function onTap(h){if(!G||G.state!=='play'||h.st!=='ready')return;
   flash(h);tap(h,ME)}
 /* authoritative tap (solo / host) */
 function tap(h,who){if(!G||G.state!=='play'||h.st!=='ready')return;h.p[who]++;
-  if(h.p[who]>=TAPS){const pts=h.white?-15:10;G.sc[who]+=pts;G.ev.push({id:++evN,i:h.i,pts,who});if(G.ev.length>8)G.ev.shift();popFor(h,pts,who);
+  if(h.p[who]>=TAPS){const pts=h.kind===1?-15:h.kind===2?25:10;G.sc[who]+=pts;G.ev.push({id:++evN,i:h.i,pts,who});if(G.ev.length>8)G.ev.shift();popFor(h,pts,who);
     h.st='empty';h.t=0;h.cool=.2+Math.random()*.6;h.p=[0,0];if(ai&&ai.target===h)ai.target=null;hud()}
   render(h)}
 
 function aiTick(dt){const L=LV(G.lv);if(ai.target&&ai.target.st!=='ready')ai.target=null;
   if(!ai.target){ai.wait-=dt;if(ai.wait>0)return;const rd=holes.filter(h=>h.st==='ready');if(!rd.length)return;
-    let pool=rd.filter(h=>!h.white);if(!pool.length||Math.random()<.08)pool=rd;
+    let pool=rd.filter(h=>h.kind===2);if(!pool.length)pool=rd.filter(h=>h.kind!==1);if(!pool.length||Math.random()<.08)pool=rd;
     pool.sort((a,b)=>b.t/b.dur-a.t/a.dur);ai.target=Math.random()<.6?pool[0]:pool[Math.floor(Math.random()*pool.length)];
-    if(ai.target.white&&Math.random()<.85){ai.target=null;ai.wait=.3;return}ai.acc=0;return}
+    if(ai.target.kind===1&&Math.random()<.85){ai.target=null;ai.wait=.3;return}ai.acc=0;return}
   ai.acc+=dt*L.ai*(.8+Math.random()*.4);while(ai.acc>=1&&ai.target){ai.acc--;const h=ai.target;tap(h,1);if(h.st!=='ready'){ai.target=null;ai.wait=.35+Math.random()*.5}}}
 
 function grow(dt){const L=LV(G.lv),active=holes.filter(h=>h.st!=='empty').length;
   for(const h of holes){const was=h.st;
-    if(h.st==='empty'){h.cool-=dt;if(h.cool<=0&&active<L.active&&Math.random()<dt*3.5){h.st='grow';h.t=0;h.dur=L.grow*(.8+Math.random()*.4);h.white=Math.random()<L.white}}
+    if(h.st==='empty'){h.cool-=dt;if(h.cool<=0&&active<L.active&&Math.random()<dt*3.5){h.st='grow';h.t=0;h.dur=L.grow*(.8+Math.random()*.4);h.kind=(r=>r<L.white?1:r<L.white+L.rainbow?2:0)(Math.random())}}
     else{h.t+=dt;if(h.st==='grow'&&h.t>=h.dur){h.st='ready';h.t=0;h.dur=L.ready;h.p=[0,0]}
       else if(h.st==='ready'&&h.t>=h.dur){h.st='empty';h.cool=.5;h.p=[0,0];if(ai&&ai.target===h)ai.target=null}}
     if(h.st!==was||h.st==='grow'||(h.st==='ready'&&h.t/h.dur>.7))render(h)}}
@@ -199,7 +200,7 @@ function menu(){G=null;cancelAnimationFrame(raf);
   show(`<h1>兔兔拔萝卜</h1>
   <svg class="hero" viewBox="0 0 300 130"><ellipse cx="150" cy="118" rx="140" ry="10" fill="#6bb948"/><g transform="translate(18 40) scale(1.25)">${bunny('#fff','#ffb3cc')}</g><g transform="translate(207 40) scale(1.25)">${bunny('#c9d6e6','#9fb3cc')}</g>
   <path d="M150 70 C138 48 126 40 126 24 C140 32 147 48 150 70Z" fill="#4caf3a"/><path d="M150 70 C162 48 174 40 174 24 C160 32 153 48 150 70Z" fill="#5fc248"/><path d="M132 74 Q132 66 150 66 Q168 66 168 74 Q164 96 150 108 Q136 96 132 74Z" fill="#ff7a1a"/><path d="M95 84 h30 M175 84 h30" stroke="#3a2a20" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6"/></svg>
-  <ul class="rules"><li><b style="background:#ff7a1a">1</b>萝卜长好会摇晃，连点 ${TAPS} 下拔出来，红萝卜 +10</li><li><b style="background:#6f8fb8">2</b>对手也会来抢，同一根萝卜谁先点满 ${TAPS} 下算谁的</li><li><b style="background:#9aa39a">3</b>小心白萝卜，拔到 −15</li><li><b style="background:#ff79a8">4</b>单人共 ${MAXLV} 关，每关 1 分钟，达到目标分才能过关</li></ul>
+  <ul class="rules"><li><b style="background:#ff7a1a">1</b>萝卜长好会摇晃，连点 ${TAPS} 下拔出来，红萝卜 +10</li><li><b style="background:#6f8fb8">2</b>对手也会来抢，同一根萝卜谁先点满 ${TAPS} 下算谁的</li><li><b style="background:#9aa39a">3</b>小心白萝卜，拔到 −15；彩色萝卜 +25！</li><li><b style="background:#ff79a8">4</b>单人共 ${MAXLV} 关，每关 1 分钟，达到目标分才能过关</li></ul>
   <div class="btns"><button class="b" id="bStart">单人挑战</button><button class="b duo" id="bNet">联机对战</button><button class="b alt" id="bBoard">排行榜</button></div>
   <label class="quick"><input type="checkbox" id="quick"> 快速试玩（单人每关 30 秒）</label>`);
   $('bStart').onclick=()=>startRun($('quick').checked);$('bBoard').onclick=()=>showBoard();$('bNet').onclick=netMenu}
@@ -246,7 +247,7 @@ function lobbyCard(force){const has=!!opp;if(!force&&has===lobbyOpp)return;lobby
   $('lvSel').onchange=e=>{hostLv=+e.target.value};$('bGo').onclick=()=>hostStart(hostLv);$('bLeave').onclick=leaveRoom}
 function hostStart(lv){if(!opp){G.state='lobby';lobbyCard(true);publish(true);return}
   hostLv=lv;gN++;G={state:'count',cd:3,lv,g:gN,sc:[0,0],left:ROUND,ev:[]};seen=[];ai=null;buildField(LV(lv).holes);hud();cdCard(lv);publish(true);run()}
-const enc=h=>[h.st==='empty'?0:h.st==='grow'?1:2,h.white?1:0,h.p[0],h.p[1],h.st==='empty'?0:Math.min(10,Math.round(h.t/h.dur*10))];
+const enc=h=>[h.st==='empty'?0:h.st==='grow'?1:2,h.kind,h.p[0],h.p[1],h.st==='empty'?0:Math.min(10,Math.round(h.t/h.dur*10))];
 function publish(force){if(MODE!=='host'||!room||!G)return;const now=performance.now();if(!force&&now-lastPub<60)return;lastPub=now;
   room.presence({code,role:'host',s:{g:G.g,ph:G.state,lv:G.lv,left:Math.round(G.left*10)/10,cd:Math.round((G.cd||0)*10)/10,sc:G.sc,h:G.state==='lobby'?[]:holes.map(enc),ev:G.ev.slice(-6),why:G.why||''}}).catch(()=>{})}
 
@@ -269,7 +270,7 @@ function applyHost(s){const g=Math.floor(+s.g)||0,ph=String(s.ph||''),h=Array.is
   G={state:ph,lv:Math.min(MAXLV,Math.max(1,Math.floor(+s.lv)||1)),left:+s.left||0,cd:+s.cd||0,sc:[+(s.sc?.[0])||0,+(s.sc?.[1])||0],g,why:String(s.why||'')};
   if(h.length&&h.length!==holes.length&&h.length<=40)buildField(h.length);
   h.forEach((e,i)=>{const o=holes[i];if(!o||!Array.isArray(e))return;const key=e.join();if(o.key===key)return;o.key=key;
-    o.st=['empty','grow','ready'][+e[0]]||'empty';o.white=!!e[1];o.p=[+e[2]||0,+e[3]||0];o.t=+e[4]||0;o.dur=10;render(o)});
+    o.st=['empty','grow','ready'][+e[0]]||'empty';o.kind=[0,1,2].includes(+e[1])?+e[1]:0;o.p=[+e[2]||0,+e[3]||0];o.t=+e[4]||0;o.dur=10;render(o)});
   if(Array.isArray(s.ev))for(const v of s.ev){const id=+v?.id||0;if(id>lastEv){lastEv=id;const o=holes[+v.i];if(o)popFor(o,+v.pts||0,+v.who)}}
   hud();
   if(ph!==lastPh){lastPh=ph;
@@ -309,7 +310,7 @@ function connectRoom(){if(typeof window.Peer==='function'){room=p2pRoom();room.o
 
 /* idle field behind the menu: a posed moment of play */
 function demoField(){ME=0;G={lv:4,sc:[0,0],left:ROUND,state:'idle',ev:[]};buildField(LV(4).holes);
-  holes.forEach((h,i)=>{if(i%3===0){h.st='ready';h.t=.3;h.dur=3;h.p=[i%2?1:2,i%2?2:1]}else if(i%3===1){h.st='grow';h.t=1;h.dur=2}if(i===3)h.white=true;render(h)});hud()}
+  holes.forEach((h,i)=>{if(i%3===0){h.st='ready';h.t=.3;h.dur=3;h.p=[i%2?1:2,i%2?2:1]}else if(i%3===1){h.st='grow';h.t=1;h.dur=2}if(i===3)h.kind=1;if(i===0)h.kind=2;render(h)});hud()}
 
 window.claude?.hot?.snapshot?.(()=>({board}));
 function boot(data){if(Array.isArray(data?.board)&&!board.length)board=data.board;demoField();menu();connectRoom()}
