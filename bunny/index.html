@@ -103,7 +103,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const field=$('field');
 const TAPS=2,MAXLV=3,KEY='bunny-board-v1',ROUND=40;
-const LV=n=>({holes:[12,18,24][n-1],active:[10,15,20][n-1],grow:[1.76,1.21,.77][n-1],ready:[2.4,1.9,1.5][n-1],spawn:[5,7,9][n-1],white:[.28,.38,.48][n-1],rainbow:.03,ai:[3.5,5,6.5][n-1],goal:[60,100,140][n-1]});
+const LV=n=>({holes:[12,18,24][n-1],active:[10,15,20][n-1],grow:[1.6,1.1,.7][n-1],ready:[2.4,1.9,1.5][n-1],spawn:[5.5,7.7,9.9][n-1],white:[.28,.38,.48][n-1],rainbow:.03,ai:[3.5,5,6.5][n-1],goal:[60,100,140][n-1]});
 
 function bunny(col,inner){return `<ellipse cx="20" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="40" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="20" cy="17" rx="3" ry="10" fill="${inner}"/><ellipse cx="40" cy="17" rx="3" ry="10" fill="${inner}"/><circle cx="30" cy="38" r="19" fill="${col}"/><circle cx="23" cy="35" r="3" fill="#3a2a20"/><circle cx="37" cy="35" r="3" fill="#3a2a20"/><circle cx="24" cy="34" r="1" fill="#fff"/><circle cx="38" cy="34" r="1" fill="#fff"/><circle cx="18" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><circle cx="42" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><path d="M27 41 q3 3 6 0" stroke="#3a2a20" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="30" cy="40" rx="2" ry="1.4" fill="#ff79a8"/>`}
 $('avMe').innerHTML=bunny('#fff','#ffb3cc');$('avAi').innerHTML=bunny('#c9d6e6','#9fb3cc');
@@ -157,7 +157,7 @@ function onTap(h){if(!G||G.state!=='play'||h.st!=='ready')return;
 /* authoritative tap (solo / host) */
 function tap(h,who){if(!G||G.state!=='play'||h.st!=='ready')return;h.p[who]++;
   if(h.p[who]>=TAPS){const pts=h.kind===1?-15:h.kind===2?25:10;G.sc[who]+=pts;G.ev.push({id:++evN,i:h.i,pts,who});if(G.ev.length>8)G.ev.shift();popFor(h,pts,who);
-    h.st='empty';h.t=0;h.cool=.1+Math.random()*.3;h.p=[0,0];if(ai&&ai.target===h)ai.target=null;hud()}
+    h.st='empty';h.t=0;h.cool=.09+Math.random()*.27;h.p=[0,0];if(ai&&ai.target===h)ai.target=null;hud()}
   render(h)}
 
 function aiTick(dt){const L=LV(G.lv);if(ai.target&&ai.target.st!=='ready')ai.target=null;
@@ -171,7 +171,7 @@ function grow(dt){const L=LV(G.lv),active=holes.filter(h=>h.st!=='empty').length
   for(const h of holes){const was=h.st;
     if(h.st==='empty'){h.cool-=dt;if(h.cool<=0&&active<L.active&&Math.random()<dt*L.spawn){h.st='grow';h.t=0;h.dur=L.grow*(.8+Math.random()*.4);h.kind=(r=>r<L.white?1:r<L.white+L.rainbow?2:0)(Math.random())}}
     else{h.t+=dt;if(h.st==='grow'&&h.t>=h.dur){h.st='ready';h.t=0;h.dur=L.ready;h.p=[0,0]}
-      else if(h.st==='ready'&&h.t>=h.dur){h.st='empty';h.cool=.25;h.p=[0,0];if(ai&&ai.target===h)ai.target=null}}
+      else if(h.st==='ready'&&h.t>=h.dur){h.st='empty';h.cool=.225;h.p=[0,0];if(ai&&ai.target===h)ai.target=null}}
     if(h.st!==was||h.st==='grow'||(h.st==='ready'&&h.t/h.dur>.7))render(h)}}
 
 function step(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!G||MODE==='guest')return;
