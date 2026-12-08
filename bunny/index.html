@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>兔兔拔萝卜 联机版</title>
-<meta name="claude:search" content="一个可爱的兔子拔萝卜对战小游戏：在萝卜田里连续点击成熟的红萝卜把它拔出来，谁先点满就算谁的。可以单人和电脑兔子抢，也可以用房间号和朋友在两部手机上联机对战。拔到白萝卜会扣分，彩色萝卜加 25 分。单人共十关，每关一分钟，越往后萝卜坑越多、长得越快，成绩记入本机排行榜。属于手速点击、抢夺类休闲游戏。">
+<meta name="claude:search" content="一个可爱的兔子拔萝卜对战小游戏：在萝卜田里连续点击成熟的红萝卜把它拔出来，谁先点满就算谁的。可以单人和电脑兔子抢，也可以用房间号和朋友在两部手机上联机对战。拔到白萝卜会扣分，彩色萝卜加 25 分。单人共四关，每关四十秒，越往后萝卜坑越多、长得越快，成绩记入本机排行榜。属于手速点击、抢夺类休闲游戏。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -88,7 +88,7 @@ tr.me td{background:#ffe3ee;font-weight:700}
 <body>
 <header>
   <div class="pl"><svg viewBox="0 0 60 60" id="avMe"></svg><div><small>我</small><span class="num" id="sMe">0</span></div></div>
-  <div class="mid" id="midBox"><small id="lvl">第 1 关</small><span class="num" id="time">1:00</span></div>
+  <div class="mid" id="midBox"><small id="lvl">第 1 关</small><span class="num" id="time">0:40</span></div>
   <div class="pl r"><svg viewBox="0 0 60 60" id="avAi"></svg><div><small id="nOpp">灰灰</small><span class="num" id="sAi">0</span></div></div>
 </header>
 <div class="goal"><i id="goalBar" style="width:0"></i><span id="goalTxt">过关目标 0 / 60</span></div>
@@ -102,8 +102,8 @@ tr.me td{background:#ffe3ee;font-weight:700}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const field=$('field');
-const TAPS=3,MAXLV=10,KEY='bunny-board-v1',ROUND=60;
-const LV=n=>({holes:6+(n-1)*2,grow:Math.max(.8,2.6-(n-1)*.2),ready:Math.max(1.8,3.6-(n-1)*.2),white:Math.min(.48,.18+(n-1)*.033),rainbow:.03,ai:2.6+(n-1)*.5,goal:60+(n-1)*25,active:5});
+const TAPS=3,MAXLV=4,KEY='bunny-board-v1',ROUND=40;
+const LV=n=>({holes:[6,12,18,24][n-1],active:[5,9,15,18][n-1],grow:2.6-(n-1)*.6,ready:3.6-(n-1)*.6,white:.18+(n-1)*.1,rainbow:.03,ai:2.6+(n-1)*1.5,goal:[40,70,100,130][n-1]});
 
 function bunny(col,inner){return `<ellipse cx="20" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="40" cy="16" rx="6" ry="15" fill="${col}"/><ellipse cx="20" cy="17" rx="3" ry="10" fill="${inner}"/><ellipse cx="40" cy="17" rx="3" ry="10" fill="${inner}"/><circle cx="30" cy="38" r="19" fill="${col}"/><circle cx="23" cy="35" r="3" fill="#3a2a20"/><circle cx="37" cy="35" r="3" fill="#3a2a20"/><circle cx="24" cy="34" r="1" fill="#fff"/><circle cx="38" cy="34" r="1" fill="#fff"/><circle cx="18" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><circle cx="42" cy="42" r="3.5" fill="#ffb3cc" opacity=".8"/><path d="M27 41 q3 3 6 0" stroke="#3a2a20" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="30" cy="40" rx="2" ry="1.4" fill="#ff79a8"/>`}
 $('avMe').innerHTML=bunny('#fff','#ffb3cc');$('avAi').innerHTML=bunny('#c9d6e6','#9fb3cc');
@@ -169,7 +169,7 @@ function aiTick(dt){const L=LV(G.lv);if(ai.target&&ai.target.st!=='ready')ai.tar
 
 function grow(dt){const L=LV(G.lv),active=holes.filter(h=>h.st!=='empty').length;
   for(const h of holes){const was=h.st;
-    if(h.st==='empty'){h.cool-=dt;if(h.cool<=0&&active<L.active&&Math.random()<dt*3.5){h.st='grow';h.t=0;h.dur=L.grow*(.8+Math.random()*.4);h.kind=(r=>r<L.white?1:r<L.white+L.rainbow?2:0)(Math.random())}}
+    if(h.st==='empty'){h.cool-=dt;if(h.cool<=0&&active<L.active&&Math.random()<dt*3.57){h.st='grow';h.t=0;h.dur=L.grow*(.8+Math.random()*.4);h.kind=(r=>r<L.white?1:r<L.white+L.rainbow?2:0)(Math.random())}}
     else{h.t+=dt;if(h.st==='grow'&&h.t>=h.dur){h.st='ready';h.t=0;h.dur=L.ready;h.p=[0,0]}
       else if(h.st==='ready'&&h.t>=h.dur){h.st='empty';h.cool=.5;h.p=[0,0];if(ai&&ai.target===h)ai.target=null}}
     if(h.st!==was||h.st==='grow'||(h.st==='ready'&&h.t/h.dur>.7))render(h)}}
@@ -200,7 +200,7 @@ function menu(){G=null;cancelAnimationFrame(raf);
   show(`<h1>兔兔拔萝卜</h1>
   <svg class="hero" viewBox="0 0 300 130"><ellipse cx="150" cy="118" rx="140" ry="10" fill="#6bb948"/><g transform="translate(18 40) scale(1.25)">${bunny('#fff','#ffb3cc')}</g><g transform="translate(207 40) scale(1.25)">${bunny('#c9d6e6','#9fb3cc')}</g>
   <path d="M150 70 C138 48 126 40 126 24 C140 32 147 48 150 70Z" fill="#4caf3a"/><path d="M150 70 C162 48 174 40 174 24 C160 32 153 48 150 70Z" fill="#5fc248"/><path d="M132 74 Q132 66 150 66 Q168 66 168 74 Q164 96 150 108 Q136 96 132 74Z" fill="#ff7a1a"/><path d="M95 84 h30 M175 84 h30" stroke="#3a2a20" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6"/></svg>
-  <ul class="rules"><li><b style="background:#ff7a1a">1</b>萝卜长好会摇晃，连点 ${TAPS} 下拔出来，红萝卜 +10</li><li><b style="background:#6f8fb8">2</b>对手也会来抢，同一根萝卜谁先点满 ${TAPS} 下算谁的</li><li><b style="background:#9aa39a">3</b>小心白萝卜，拔到 −15；彩色萝卜 +25！</li><li><b style="background:#ff79a8">4</b>单人共 ${MAXLV} 关，每关 1 分钟，达到目标分才能过关</li></ul>
+  <ul class="rules"><li><b style="background:#ff7a1a">1</b>萝卜长好会摇晃，连点 ${TAPS} 下拔出来，红萝卜 +10</li><li><b style="background:#6f8fb8">2</b>对手也会来抢，同一根萝卜谁先点满 ${TAPS} 下算谁的</li><li><b style="background:#9aa39a">3</b>小心白萝卜，拔到 −15；彩色萝卜 +25！</li><li><b style="background:#ff79a8">4</b>单人共 ${MAXLV} 关，每关 40 秒，达到目标分才能过关</li></ul>
   <div class="btns"><button class="b" id="bStart">单人挑战</button><button class="b duo" id="bNet">联机对战</button><button class="b alt" id="bBoard">排行榜</button></div>
   <label class="quick"><input type="checkbox" id="quick"> 快速试玩（单人每关 30 秒）</label>`);
   $('bStart').onclick=()=>startRun($('quick').checked);$('bBoard').onclick=()=>showBoard();$('bNet').onclick=netMenu}
@@ -309,7 +309,7 @@ function p2pRoom(){let my={},other=null,conn=null,peer=null,subs=[];
 function connectRoom(){if(typeof window.Peer==='function'){room=p2pRoom();room.onPeers(onRoom);netState='ok'}else netState='bad';if($('netSt'))netMenu()}
 
 /* idle field behind the menu: a posed moment of play */
-function demoField(){ME=0;G={lv:4,sc:[0,0],left:ROUND,state:'idle',ev:[]};buildField(LV(4).holes);
+function demoField(){ME=0;G={lv:2,sc:[0,0],left:ROUND,state:'idle',ev:[]};buildField(LV(2).holes);
   holes.forEach((h,i)=>{if(i%3===0){h.st='ready';h.t=.3;h.dur=3;h.p=[i%2?1:2,i%2?2:1]}else if(i%3===1){h.st='grow';h.t=1;h.dur=2}if(i===3)h.kind=1;if(i===0)h.kind=2;render(h)});hud()}
 
 window.claude?.hot?.snapshot?.(()=>({board}));
