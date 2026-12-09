@@ -15,46 +15,50 @@ p.sub{text-align:center;margin:0 0 20px;font:14px system-ui,sans-serif;color:#6a
 @keyframes bob{50%{transform:translateY(-5px)}}
 </style></head><body>
 <h1>Q版角色</h1>
-<p class="sub">狗狗两只（第二版）· 人物之后再画</p>
+<p class="sub">狗狗两只（第三版）· 人物之后再画</p>
 <div class="grid" id="g"></div>
 <script>
 const INK='#2b1d16';
-// soft blob: an ellipse with a gently wavy edge
-function fluff(cx,cy,rx,ry,n,r,fill,rot){const A=r*.28,P=[];for(let k=0;k<96;k++){const a=k/96*Math.PI*2,w=1+A*Math.sin(a*n)/Math.max(rx,ry);P.push(((cx+Math.cos(a)*(rx+r*.45)*w).toFixed(1))+' '+((cy+Math.sin(a)*(ry+r*.45)*w).toFixed(1)))}
-  return `<path d="M${P.join(' L')}Z" fill="${fill}"${rot?` transform="rotate(${rot} ${cx} ${cy})"`:''}/>`}
-// soft hanging ear, slightly wavy
-function ear(x,y,dir,fill){return fluff(x-dir*2,y+24,10,24,7,5,fill,dir*-10)}
 function heart(x,y,s,c){return `<path transform="translate(${x} ${y}) scale(${s})" d="M0 3 C-6 -3 -10 2 -6 6 L0 11 L6 6 C10 2 6 -3 0 3Z" fill="${c}" stroke="${INK}" stroke-width="1.6"/>`}
-function dog(o){
-  return `<svg viewBox="0 -8 140 168" role="img" aria-label="${o.name}">
-  <ellipse cx="70" cy="153" rx="38" ry="6" fill="rgba(0,0,0,.12)"/>
-  ${o.tail?fluff(102,128,8,8,5,4,o.ear):''}
-  ${fluff(70,124,24,23,7,4.5,o.fur)}
-  ${o.chest?`<ellipse cx="70" cy="122" rx="9" ry="12" fill="${o.chest}"/>`:''}
-  ${fluff(58,141,6.5,7,3,3,o.fur)}${fluff(82,141,6.5,7,3,3,o.fur)}
-  <path d="M54.5 147 v2.5 M58 148 v2.5 M61.5 147 v2.5 M78.5 147 v2.5 M82 148 v2.5 M85.5 147 v2.5" stroke="${o.line}" stroke-width="1.6" stroke-linecap="round"/>
-  <ellipse cx="70" cy="103" rx="27" ry="15" fill="${INK}"/>
-  <ellipse cx="70" cy="103" rx="25" ry="13" fill="#fffaf0" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 2.5"/>
-  <ellipse cx="70" cy="103" rx="20" ry="9.5" fill="${o.bib}" stroke="${INK}" stroke-width="1.6"/>
-  ${heart(70,101,.75,o.heart)}
-  ${o.top?fluff(70,30,22,11,6,6,o.fur):''}
-  ${fluff(70,58,36,33,7,8,o.fur)}
-  ${ear(33,50,-1,o.ear)}${ear(107,50,1,o.ear)}
-  ${fluff(70,80,16,11,5,3.2,o.muzzle)}
-  ${o.brow?`<path d="M46 52 q8 -5 15 -1 M79 51 q7 -4 15 1" stroke="${o.line}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`:''}
-  <circle cx="54" cy="64" r="7" fill="${INK}"/><circle cx="86" cy="64" r="7" fill="${INK}"/>
-  <circle cx="56.5" cy="61" r="2.8" fill="#fff"/><circle cx="88.5" cy="61" r="2.8" fill="#fff"/><circle cx="52" cy="67" r="1.2" fill="#fff"/><circle cx="84" cy="67" r="1.2" fill="#fff"/>
-  <ellipse cx="44" cy="76" rx="5.5" ry="3.2" fill="#ff8fa8" opacity=".5"/><ellipse cx="96" cy="76" rx="5.5" ry="3.2" fill="#ff8fa8" opacity=".5"/>
-  <ellipse cx="70" cy="76" rx="7.5" ry="5.8" fill="${o.nose}"/><ellipse cx="68" cy="74" rx="2.6" ry="1.6" fill="#fff" opacity=".6"/>
-  <path d="M70 82 v3 M64 85 q3 3 6 0 q3 3 6 0" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>
-  ${o.tongue?`<path d="M67.5 87 q2.5 5 5 0z" fill="#ff8f9f"/>`:''}
+// long soft ear hanging beside the face; len = how far down it reaches
+function ear(dir,len,c,line){const x=70+dir*27,o=dir;
+  const d=`M${x-o*2} 38 C${x+o*14} 36 ${x+o*24} 60 ${x+o*22} ${len-16} C${x+o*21} ${len-2} ${x+o*13} ${len+3} ${x+o*7} ${len-2} C${x+o*2} ${len+2} ${x-o*5} ${len-3} ${x-o*4} ${len-14} C${x-o*4} 74 ${x-o*8} 52 ${x-o*2} 38Z`;
+  const hair=`<path d="M${x+o*8} 56 q${o*4} 10 ${o*1} 20 M${x+o*13} 64 q${o*3} 9 ${o*0} 18" stroke="${line}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".55"/>`;
+  return `<path d="${d}" fill="${c}" stroke="${line}" stroke-width="1.6" stroke-linejoin="round"/>${hair}`}
+function dog(o){const L=o.line;
+  return `<svg viewBox="0 -4 140 166" role="img" aria-label="${o.name}">
+  <ellipse cx="70" cy="155" rx="36" ry="5.5" fill="rgba(0,0,0,.12)"/>
+  ${o.tail?`<ellipse cx="100" cy="134" rx="9" ry="7" transform="rotate(-25 100 134)" fill="${o.ear}" stroke="${L}" stroke-width="1.6"/>`:''}
+  <path d="M47 100 C39 120 41 142 48 152 H92 C99 142 101 120 93 100Z" fill="${o.fur}" stroke="${L}" stroke-width="1.6" stroke-linejoin="round"/>
+  ${o.chest?`<ellipse cx="70" cy="122" rx="7" ry="9" fill="${o.chest}"/>`:''}
+  <path d="M57 124 C55 134 55 146 56 152 M83 124 C85 134 85 146 84 152 M64 128 V152 M76 128 V152" stroke="${L}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>
+  <ellipse cx="60" cy="152" rx="7" ry="4" fill="${o.paw}" stroke="${L}" stroke-width="1.4"/><ellipse cx="80" cy="152" rx="7" ry="4" fill="${o.paw}" stroke="${L}" stroke-width="1.4"/>
+  <ellipse cx="70" cy="101" rx="27" ry="14.5" fill="${INK}"/>
+  <ellipse cx="70" cy="101" rx="25" ry="12.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+  <ellipse cx="70" cy="101" rx="20" ry="9" fill="${o.bib}" stroke="${INK}" stroke-width="1.6"/>
+  ${heart(70,99,.75,o.heart)}
+  <ellipse cx="70" cy="${o.topY}" rx="${o.topRx}" ry="13" fill="${o.fur}" stroke="${L}" stroke-width="1.6"/>
+  <ellipse cx="70" cy="58" rx="33" ry="31" fill="${o.fur}" stroke="${L}" stroke-width="1.6"/>
+  <ellipse cx="70" cy="${o.topY+2}" rx="${o.topRx-2}" ry="11" fill="${o.fur}"/>
+  <path d="M60 ${o.topY-4} q4 -4 9 -2 M73 ${o.topY-5} q5 -2 9 2" stroke="${L}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".5"/>
+  ${ear(-1,o.earLen,o.ear,L)}${ear(1,o.earLen,o.ear,L)}
+  <ellipse cx="70" cy="89" rx="10" ry="6.5" fill="${o.muzzle}" stroke="${L}" stroke-width="1.2"/>
+  <ellipse cx="60" cy="81" rx="12" ry="9.5" fill="${o.muzzle}" stroke="${L}" stroke-width="1.2"/><ellipse cx="80" cy="81" rx="12" ry="9.5" fill="${o.muzzle}" stroke="${L}" stroke-width="1.2"/>
+  <ellipse cx="70" cy="84" rx="16" ry="7" fill="${o.muzzle}"/>
+  <path d="M47 51 q7 -4 13 -1 M80 50 q6 -3 13 1" stroke="${L}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/>
+  <circle cx="54" cy="62" r="6.5" fill="${INK}"/><circle cx="86" cy="62" r="6.5" fill="${INK}"/>
+  <circle cx="56.3" cy="59.2" r="2.5" fill="#fff"/><circle cx="88.3" cy="59.2" r="2.5" fill="#fff"/><circle cx="52.3" cy="64.8" r="1.1" fill="#fff"/><circle cx="84.3" cy="64.8" r="1.1" fill="#fff"/>
+  <ellipse cx="44" cy="74" rx="5" ry="3" fill="#ff8fa8" opacity=".45"/><ellipse cx="96" cy="74" rx="5" ry="3" fill="#ff8fa8" opacity=".45"/>
+  <path d="M62 73 C62 68 78 68 78 73 C78 79 73 82 70 82 C67 82 62 79 62 73Z" fill="${o.nose}"/><ellipse cx="66.5" cy="72" rx="2.6" ry="1.5" fill="#fff" opacity=".55"/>
+  ${o.smile?`<path d="M63 87 q7 5 14 0" stroke="${INK}" stroke-width="1.8" fill="#fff" stroke-linecap="round"/><path d="M67.5 89.3 q2.5 3.5 5 0" fill="#ff8f9f"/>`
+          :`<path d="M66 88 q4 2.5 8 0" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`}
   </svg>`}
 const C=[
- {name:'狗狗 1',desc:'奶茶色贵宾，毛有一点弧度，长长的垂耳，戴粉红色黄爱心围兜',
-  fur:'#dba571',ear:'#c98d58',muzzle:'#e9bd8c',line:'#a8703f',nose:'#4a2e24',bib:'#f4a9b4',heart:'#ffd84a'},
- {name:'狗狗 2',desc:'灰色贵宾，头顶毛微微隆起，胸口一小块白毛，戴蓝色橘爱心围兜',
-  fur:'#9c9ca2',ear:'#6e6e76',muzzle:'#b9b9bd',line:'#5f5f66',nose:'#1d1d22',bib:'#9fc0f0',heart:'#f0956f',
-  top:1,chest:'#eeeeee',tail:1,brow:1,tongue:1}
+ {name:'狗狗 1',desc:'奶茶色贵宾，长长的垂耳带一点弧度，鼻子大大的，戴粉红色黄爱心围兜',
+  fur:'#d8a574',ear:'#cf9763',muzzle:'#e6b989',line:'#9c6a3e',nose:'#4f3329',paw:'#c98f5c',bib:'#f4a9b4',heart:'#ffd84a',earLen:108,topY:32,topRx:20},
+ {name:'狗狗 2',desc:'灰色贵宾，耳朵颜色比较深，微笑着，胸口一小块白毛，戴蓝色橘爱心围兜',
+  fur:'#97969b',ear:'#6d6c72',muzzle:'#b5aea8',line:'#4f4e55',nose:'#1d1d22',paw:'#6d6c72',bib:'#9fc0f0',heart:'#f0956f',earLen:96,topY:30,topRx:22,
+  chest:'#efefef',tail:1,smile:1}
 ];
 document.getElementById('g').innerHTML=C.map(o=>`<div class="card">${dog(o)}<b>${o.name}</b><small>${o.desc}</small></div>`).join('');
 </script>
