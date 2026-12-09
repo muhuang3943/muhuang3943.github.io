@@ -8,61 +8,20 @@ h1{font-size:32px;text-align:center;margin:0 0 4px}
 p.sub{text-align:center;margin:0 0 20px;font:14px system-ui,sans-serif;color:#6a5a50}
 .grid{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
 .card{background:#fff8ec;border-radius:22px;padding:14px 10px 16px;text-align:center;box-shadow:0 5px 0 rgba(0,0,0,.12)}
-.card svg{width:100%;max-width:220px;height:auto;display:block;margin:0 auto;animation:bob 1.6s ease-in-out infinite}
-.card:nth-child(2) svg{animation-delay:-.8s}
+.card img{width:100%;max-width:220px;height:240px;object-fit:contain;display:block;margin:0 auto;animation:bob 1.6s ease-in-out infinite}
+.card:nth-child(2) img{animation-delay:-.8s}
 .card b{display:block;font-size:24px;font-weight:400;margin-top:4px}
 .card small{display:block;font:13px/1.5 system-ui,sans-serif;color:#7a6658}
 @keyframes bob{50%{transform:translateY(-5px)}}
 </style></head><body>
 <h1>Q版角色</h1>
-<p class="sub">狗狗两只（第四版）· 人物之后再画</p>
+<p class="sub">狗狗两只（用你给的图）· 人物之后再画</p>
 <div class="grid" id="g"></div>
 <script>
-const INK='#2b1d16';
-function heart(x,y,s,c){return `<path transform="translate(${x} ${y}) scale(${s})" d="M0 3 C-6 -3 -10 2 -6 6 L0 11 L6 6 C10 2 6 -3 0 3Z" fill="${c}" stroke="${INK}" stroke-width="1.6"/>`}
-// soft hanging ear that flares outward, two gentle lobes at the tip
-function ear(o,dir){const x=70+dir*24,d=dir,len=o.earLen,L=o.line;
-  const p=`M${x} 36 C${x+d*16} 32 ${x+d*23} 54 ${x+d*25} ${len-20} C${x+d*28} ${len-6} ${x+d*23} ${len+3} ${x+d*16} ${len-1} C${x+d*11} ${len+4} ${x+d*4} ${len+1} ${x+d*2} ${len-8} C${x} ${len-24} ${x-d*3} 60 ${x} 36Z`;
-  return `<g transform="rotate(${-d*o.flare} ${x} 38)"><path d="${p}" fill="${o.ear}" stroke="${L}" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M${x+d*9} 52 q${d*5} 12 ${d*2} 24 M${x+d*15} 60 q${d*4} 11 ${d*1} 22 M${x+d*7} 74 q${d*3} 8 ${d*1} 15" stroke="${o.earLine}" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".6"/></g>`}
-function dog(o){const L=o.line,tx=o.tail==='l'?40:100;
-  return `<svg viewBox="0 -4 140 166" role="img" aria-label="${o.name}">
-  <ellipse cx="70" cy="155" rx="36" ry="5.5" fill="rgba(0,0,0,.12)"/>
-  ${o.tail?`<ellipse cx="${tx}" cy="136" rx="10" ry="7" transform="rotate(${o.tail==='l'?25:-25} ${tx} 136)" fill="${o.leg}" stroke="${L}" stroke-width="1.6"/>`:''}
-  <path d="M50 100 C43 120 44 142 50 152 H90 C96 142 97 120 90 100Z" fill="${o.body}" stroke="${L}" stroke-width="1.6" stroke-linejoin="round"/>
-  ${o.chest?`<ellipse cx="70" cy="120" rx="8" ry="6" fill="${o.chest}"/>`:''}
-  <path d="M55 122 C53 134 54 146 54 152 H66 C66 142 66 132 65 124Z M85 122 C87 134 86 146 86 152 H74 C74 142 74 132 75 124Z" fill="${o.leg}" stroke="${L}" stroke-width="1.4" stroke-linejoin="round"/>
-  <ellipse cx="60" cy="152" rx="7" ry="4" fill="${o.leg}" stroke="${L}" stroke-width="1.4"/><ellipse cx="80" cy="152" rx="7" ry="4" fill="${o.leg}" stroke="${L}" stroke-width="1.4"/>
-  <ellipse cx="70" cy="101" rx="27" ry="14.5" fill="${INK}"/>
-  <ellipse cx="70" cy="101" rx="25" ry="12.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 2.5"/>
-  <ellipse cx="70" cy="101" rx="20" ry="9" fill="${o.bib}" stroke="${INK}" stroke-width="1.6"/>
-  ${heart(70,99,.75,o.heart)}
-  <ellipse cx="70" cy="${o.topY}" rx="${o.topRx}" ry="14" fill="${o.head}" stroke="${L}" stroke-width="1.6"/>
-  <ellipse cx="70" cy="58" rx="32" ry="30" fill="${o.head}" stroke="${L}" stroke-width="1.6"/>
-  <ellipse cx="70" cy="${o.topY+3}" rx="${o.topRx-2}" ry="12" fill="${o.head}"/>
-  <path d="M61 ${o.topY-5} q4 -4 9 -2 M73 ${o.topY-6} q5 -2 9 2" stroke="${L}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".45"/>
-  ${ear(o,-1)}${ear(o,1)}
-  ${o.chin?`<ellipse cx="70" cy="90" rx="7" ry="4" fill="${o.chin}"/>`:''}
-  <ellipse cx="${70-o.cheek}" cy="80" rx="${o.cheekR}" ry="${o.cheekR*.8}" fill="${o.muzzle}" stroke="${L}" stroke-width="1.2"/>
-  <ellipse cx="${70+o.cheek}" cy="80" rx="${o.cheekR}" ry="${o.cheekR*.8}" fill="${o.muzzle}" stroke="${L}" stroke-width="1.2"/>
-  <ellipse cx="70" cy="82" rx="${o.cheek+4}" ry="8" fill="${o.muzzle}"/>
-    <path d="M${70-o.cheek-5} 84 q4 4 9 3 M${70+o.cheek+5} 84 q-4 4 -9 3" stroke="${L}" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".5"/>
-  <circle cx="55" cy="60" r="6.3" fill="${INK}"/><circle cx="85" cy="60" r="6.3" fill="${INK}"/>
-  <circle cx="57.2" cy="57.3" r="2.4" fill="#fff"/><circle cx="87.2" cy="57.3" r="2.4" fill="#fff"/><circle cx="53.4" cy="62.6" r="1.1" fill="#fff"/><circle cx="83.4" cy="62.6" r="1.1" fill="#fff"/>
-  <path d="M${70-o.nose} 73 C${70-o.nose} ${73-o.nose*.8} ${70+o.nose} ${73-o.nose*.8} ${70+o.nose} 73 C${70+o.nose} ${73+o.nose*.75} ${70+o.nose*.4} ${73+o.nose*1.05} 70 ${73+o.nose*1.05} C${70-o.nose*.4} ${73+o.nose*1.05} ${70-o.nose} ${73+o.nose*.75} ${70-o.nose} 73Z" fill="${o.noseC}"/>
-  <ellipse cx="${70-o.nose*.4}" cy="${73-o.nose*.25}" rx="2.6" ry="1.5" fill="#fff" opacity=".5"/>
-  ${o.smile?`<path d="M63 86.5 q7 4.5 14 0 q-7 2 -14 0z" fill="#fff" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`
-          :`<path d="M66.5 88 q3.5 2 7 0" stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`}
-  </svg>`}
 const C=[
- {name:'狗狗 1',desc:'奶茶色，大大的毛耳朵往外散开，嘴边两团蓬蓬的毛，大鼻子，戴粉红色黄爱心围兜',
-  head:'#d9a774',body:'#d29a62',leg:'#c0804a',ear:'#e0b27f',earLine:'#b07a46',muzzle:'#c98a52',line:'#94603a',
-  noseC:'#4f3329',nose:9,cheek:11,cheekR:13,earLen:106,flare:3,topY:34,topRx:20,bib:'#f4a9b4',heart:'#ffd84a'},
- {name:'狗狗 2',desc:'灰色，耳朵深灰色、像翅膀一样往外翘，嘴边带一点咖啡色，下巴和胸口有白毛，笑嘻嘻，戴蓝色橘爱心围兜',
-  head:'#a3a2a7',body:'#6a696f',leg:'#58575d',ear:'#55545a',earLine:'#2f2e33',muzzle:'#9b8f86',line:'#3f3e44',
-  noseC:'#1b1b1f',nose:7.5,cheek:9,cheekR:10.5,earLen:92,flare:8,topY:30,topRx:22,bib:'#9fc0f0',heart:'#f0956f',
-  chin:'#ececec',chest:'#ececec',tail:'l',smile:1}
+ {name:'狗狗 1',img:'img/dog1.png',desc:'奶茶色，长长的卷耳朵，戴粉红色黄爱心围兜'},
+ {name:'狗狗 2',img:'img/dog2.png',desc:'灰咖啡色，毛蓬蓬的，戴蓝色橘爱心围兜'}
 ];
-document.getElementById('g').innerHTML=C.map(o=>`<div class="card">${dog(o)}<b>${o.name}</b><small>${o.desc}</small></div>`).join('');
+document.getElementById('g').innerHTML=C.map(o=>`<div class="card"><img src="${o.img}" alt="${o.name}"><b>${o.name}</b><small>${o.desc}</small></div>`).join('');
 </script>
 </body></html>
