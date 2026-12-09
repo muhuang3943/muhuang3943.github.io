@@ -15,32 +15,32 @@ p.sub{text-align:center;margin:0 0 20px;font:14px system-ui,sans-serif;color:#6a
 @keyframes bob{50%{transform:translateY(-5px)}}
 </style></head><body>
 <h1>Q版角色</h1>
-<p class="sub">狗狗两只（第一版）· 人物之后再画</p>
+<p class="sub">狗狗两只（第二版）· 人物之后再画</p>
 <div class="grid" id="g"></div>
 <script>
 const INK='#2b1d16';
-// fluffy blob: big circle + small circles around the edge
-function fluff(cx,cy,rx,ry,n,r,fill){let s=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
-  for(let i=0;i<n;i++){const a=i/n*Math.PI*2;s+=`<circle cx="${(cx+Math.cos(a)*rx).toFixed(1)}" cy="${(cy+Math.sin(a)*ry).toFixed(1)}" r="${r}" fill="${fill}"/>`}return s}
-// curly hanging ear: a column of curls
-function ear(x,y,dir,fill){let s='';for(let i=0;i<6;i++){const yy=y+i*9.5,xx=x+dir*(i%2?3:-1)-dir*i*.8;s+=`<circle cx="${xx}" cy="${yy}" r="${11.5-i*.7}" fill="${fill}"/>`}return s}
+// soft blob: an ellipse with a gently wavy edge
+function fluff(cx,cy,rx,ry,n,r,fill,rot){const A=r*.28,P=[];for(let k=0;k<96;k++){const a=k/96*Math.PI*2,w=1+A*Math.sin(a*n)/Math.max(rx,ry);P.push(((cx+Math.cos(a)*(rx+r*.45)*w).toFixed(1))+' '+((cy+Math.sin(a)*(ry+r*.45)*w).toFixed(1)))}
+  return `<path d="M${P.join(' L')}Z" fill="${fill}"${rot?` transform="rotate(${rot} ${cx} ${cy})"`:''}/>`}
+// soft hanging ear, slightly wavy
+function ear(x,y,dir,fill){return fluff(x-dir*2,y+24,10,24,7,5,fill,dir*-10)}
 function heart(x,y,s,c){return `<path transform="translate(${x} ${y}) scale(${s})" d="M0 3 C-6 -3 -10 2 -6 6 L0 11 L6 6 C10 2 6 -3 0 3Z" fill="${c}" stroke="${INK}" stroke-width="1.6"/>`}
 function dog(o){
   return `<svg viewBox="0 -8 140 168" role="img" aria-label="${o.name}">
   <ellipse cx="70" cy="153" rx="38" ry="6" fill="rgba(0,0,0,.12)"/>
-  ${o.tail?fluff(102,128,8,8,7,4,o.ear):''}
-  ${fluff(70,124,24,23,16,4.5,o.fur)}
+  ${o.tail?fluff(102,128,8,8,5,4,o.ear):''}
+  ${fluff(70,124,24,23,7,4.5,o.fur)}
   ${o.chest?`<ellipse cx="70" cy="122" rx="9" ry="12" fill="${o.chest}"/>`:''}
-  ${fluff(58,141,6.5,7,7,3,o.fur)}${fluff(82,141,6.5,7,7,3,o.fur)}
+  ${fluff(58,141,6.5,7,3,3,o.fur)}${fluff(82,141,6.5,7,3,3,o.fur)}
   <path d="M54.5 147 v2.5 M58 148 v2.5 M61.5 147 v2.5 M78.5 147 v2.5 M82 148 v2.5 M85.5 147 v2.5" stroke="${o.line}" stroke-width="1.6" stroke-linecap="round"/>
   <ellipse cx="70" cy="103" rx="27" ry="15" fill="${INK}"/>
   <ellipse cx="70" cy="103" rx="25" ry="13" fill="#fffaf0" stroke="${INK}" stroke-width="1.5" stroke-dasharray="3 2.5"/>
   <ellipse cx="70" cy="103" rx="20" ry="9.5" fill="${o.bib}" stroke="${INK}" stroke-width="1.6"/>
   ${heart(70,101,.75,o.heart)}
-  ${o.top?fluff(70,20,20,14,11,7,o.fur):''}
-  ${fluff(70,58,36,33,16,8,o.fur)}
+  ${o.top?fluff(70,30,22,11,6,6,o.fur):''}
+  ${fluff(70,58,36,33,7,8,o.fur)}
   ${ear(33,50,-1,o.ear)}${ear(107,50,1,o.ear)}
-  ${fluff(70,80,16,11,12,3.2,o.muzzle)}
+  ${fluff(70,80,16,11,5,3.2,o.muzzle)}
   ${o.brow?`<path d="M46 52 q8 -5 15 -1 M79 51 q7 -4 15 1" stroke="${o.line}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`:''}
   <circle cx="54" cy="64" r="7" fill="${INK}"/><circle cx="86" cy="64" r="7" fill="${INK}"/>
   <circle cx="56.5" cy="61" r="2.8" fill="#fff"/><circle cx="88.5" cy="61" r="2.8" fill="#fff"/><circle cx="52" cy="67" r="1.2" fill="#fff"/><circle cx="84" cy="67" r="1.2" fill="#fff"/>
@@ -50,9 +50,9 @@ function dog(o){
   ${o.tongue?`<path d="M67.5 87 q2.5 5 5 0z" fill="#ff8f9f"/>`:''}
   </svg>`}
 const C=[
- {name:'狗狗 1',desc:'奶茶色贵宾，长长卷卷的垂耳，戴粉红色黄爱心围兜',
+ {name:'狗狗 1',desc:'奶茶色贵宾，毛有一点弧度，长长的垂耳，戴粉红色黄爱心围兜',
   fur:'#dba571',ear:'#c98d58',muzzle:'#e9bd8c',line:'#a8703f',nose:'#4a2e24',bib:'#f4a9b4',heart:'#ffd84a'},
- {name:'狗狗 2',desc:'灰色贵宾，头顶蓬蓬的毛，胸口一小块白毛，戴蓝色橘爱心围兜',
+ {name:'狗狗 2',desc:'灰色贵宾，头顶毛微微隆起，胸口一小块白毛，戴蓝色橘爱心围兜',
   fur:'#9c9ca2',ear:'#6e6e76',muzzle:'#b9b9bd',line:'#5f5f66',nose:'#1d1d22',bib:'#9fc0f0',heart:'#f0956f',
   top:1,chest:'#eeeeee',tail:1,brow:1,tongue:1}
 ];
