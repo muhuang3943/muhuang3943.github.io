@@ -60,6 +60,7 @@ body.touch #ctl{display:flex}
 #pad div.on{background:#ffd8a8;transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
 #bombBtn{width:110px;height:110px;border-radius:50%;border:0;background:#ff4f86;box-shadow:0 6px 0 #c92a5e;color:#fff;font-size:22px;line-height:1.2;touch-action:none}
 #bombBtn.on{transform:translateY(4px);box-shadow:0 2px 0 #c92a5e}
+#bombBtn.mash{background:#e5484d;font-size:26px;animation:mashp .35s infinite alternate}@keyframes mashp{from{scale:1}to{scale:1.12}}
 #keys{flex:none;text-align:center;font-size:12px;color:#2f5a1f;padding-top:6px}
 body.touch #keys{display:none}
 #quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
@@ -397,7 +398,7 @@ function draw(now,dt){
       cx.fillStyle='rgba(255,255,255,.8)';cx.beginPath();cx.ellipse(X-r*.4,Y-T*.1-r*.45,r*.18,r*.1,-.6,0,7);cx.fill();
       cx.strokeStyle='#e5484d';cx.lineWidth=T*.08;cx.beginPath();cx.arc(X,Y-T*.1,r+T*.08,-Math.PI/2,-Math.PI/2+k*Math.PI*2);cx.stroke();
       if(mySlots.includes(p.id)){cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.1;
-        const txt=`連按氣球鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15;cx.strokeText(txt,X,tyy);cx.fillText(txt,X,tyy)}}
+        const txt=MODE==='local2'?`連按${p.id===0?'空白鍵':'Enter'}逃出 ${p.mash}/${MASH}`:isTouch?`快連點畫面逃出 ${p.mash}/${MASH}`:`連按空白鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15;cx.strokeText(txt,X,tyy);cx.fillText(txt,X,tyy)}}
     if(mySlots.includes(p.id)&&p.alive){const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'你';
       const pul=1+Math.sin(now/180)*0.12;cx.strokeStyle='#fff';cx.lineWidth=T*.08;cx.beginPath();cx.ellipse(X,Y+T*.38,T*.46*pul,T*.16*pul,0,0,7);cx.stroke();
       if(MODE!=='local2'){cx.globalAlpha=1;continue} // only two players on one screen need the 1P / 2P tag
@@ -480,7 +481,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
   <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
-  <li>被炸到會被泡泡包住，<b style="font-weight:400;color:#e5484d">連按氣球鍵</b>可以逃出來</li>
+  <li>被炸到會被泡泡包住，${isTouch?'<b style="font-weight:400;color:#e5484d">連點畫面或「放氣球」按鈕</b>':'<b style="font-weight:400;color:#e5484d">連按空白鍵</b>'}，按滿 7 下就逃出來</li>
   <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
   <li><b style="font-weight:400">各自對戰</b>：每一局隨機分配氣球顏色，留到最後的人獲勝</li>
   <li><b style="font-weight:400">2 對 2</b>：粉紅隊對藍隊，隊友的氣球炸不到你；隊友被包住時，碰他一下就能救出來</li></ul>
@@ -676,7 +677,13 @@ function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(MODE==='guest'){if(G){G.ps.forEach(p=>{if(p.tx_!==undefined){p.x+=(p.tx_-p.x)*Math.min(1,dt*18);p.y+=(p.ty_-p.y)*Math.min(1,dt*18)}});if(now-lastIn>150)sendInput()}}
   else{acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}if(MODE==='host')sendState(false)}
-  draw(now,dt);hud();requestAnimationFrame(frame)}
+  draw(now,dt);hud();mashUi();requestAnimationFrame(frame)}
+// while you're stuck in a bubble the balloon button turns into a pulsing "連按！" button
+let mashOn=false;
+const myTrapped=()=>!!(G&&MODE!=='local2'&&G.phase==='play'&&G.ps[mySlots[0]]&&G.ps[mySlots[0]].alive&&G.ps[mySlots[0]].trap>0);
+function mashUi(){const on=myTrapped();if(on===mashOn)return;mashOn=on;bb.classList.toggle('mash',on);bb.innerHTML=on?'連按<br>！':'放<br>氣球'}
+// tapping anywhere on the map also counts while you're stuck
+$('stage').addEventListener('pointerdown',e=>{if(myTrapped()){e.preventDefault();press(0)}});
 resize();menu();requestAnimationFrame(frame);
 })();
 </script>
