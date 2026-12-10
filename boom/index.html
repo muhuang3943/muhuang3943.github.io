@@ -336,13 +336,13 @@ function tryPush(p,I,dt){const dx=I.dx|0,dy=I.dy|0;
   p.pushT=(p.pushT||0)+dt;if(p.pushT<0.18)return;p.pushT=0;
   const k=ty*W+tx;if(!inB(tx,ty)||G.map[k]||bombAt(tx,ty)||G.items[k]>=0||G.reveal.includes(k)||G.ps.some(q=>q.alive&&Math.floor(q.x)===tx&&Math.floor(q.y)===ty))return;
   G.map[fy*W+fx]=0;G.map[k]=4;G.dirty=true;G.pushA={j:k,dx,dy,t0:performance.now()};sfx('put')}
-// 站在自己的氣球上再按一下：把氣球往角色面向的方向丟出去（飛過障礙物，落在 3 格外第一個空地）
+// 站在氣球上再按一下（誰的都可以）：把氣球往角色面向的方向丟出去（飛過障礙物，落在 3 格外第一個空地）
 const THROW=3;
 function throwBomb(p,b){const [dx,dy]=p.dir||[p.face||1,0],free=(X,Y)=>inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y)&&!G.ps.some(q=>q.alive&&Math.floor(q.x)===X&&Math.floor(q.y)===Y);
   let to=null;for(let k=THROW;inB(b.x+dx*k,b.y+dy*k);k++)if(free(b.x+dx*k,b.y+dy*k)){to=[b.x+dx*k,b.y+dy*k];break}
   if(!to)for(let k=THROW-1;k>=1;k--)if(free(b.x+dx*k,b.y+dy*k)){to=[b.x+dx*k,b.y+dy*k];break}
   if(!to)return;b.th={fx:b.x,fy:b.y,t0:performance.now()};b.x=to[0];b.y=to[1];b.pass=new Set();b.t=Math.max(b.t,0.4);sfx('put')}
-function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&o.owner===p.id&&!G.map[y*W+x]){throwBomb(p,o);return}}if(G.map[y*W+x]||bombAt(x,y))return;
+function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}} // 誰的氣球都可以：站在上面就能丟if(G.map[y*W+x]||bombAt(x,y))return;
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
   const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
   G.bombs.push({x,y,t:FUSE,r:p.range,owner:p.id,pass});sfx('put')}
@@ -757,7 +757,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
-  <li>站在自己的氣球上<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地）</li>
+  <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地）</li>
   <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
@@ -971,7 +971,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
   }}
 let lastIn=0;
 function sendInput(){if(!conn||!conn.open)return;const i=inp[mySlots[0]];const p=G&&G.ps[mySlots[0]];try{conn.send(p?{t:'in',dx:i.dx,dy:i.dy,bp:i.bp,x:+p.x.toFixed(3),y:+p.y.toFixed(3)}:{t:'in',dx:i.dx,dy:i.dy,bp:i.bp})}catch(e){}lastIn=performance.now()}
-function guestBomb(){const p=G&&G.ps[mySlots[0]];if(!p||G.phase!=='play'||!p.alive||p.trap>0)return;const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&o.owner===p.id){o.pred=0;return}}
+function guestBomb(){const p=G&&G.ps[mySlots[0]];if(!p||G.phase!=='play'||!p.alive||p.trap>0)return;const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o){o.pred=0;return}}
   if(G.map[y*W+x]||bombAt(x,y)||G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;G.bombs.push({x,y,t:FUSE,r:p.range,owner:p.id,pass:new Set([p.id]),pred:performance.now()});sfx('put')}
 let gAcc=0;function guestSelf(dt){const p=G.ps[mySlots[0]];if(!p)return;
   if(G.phase!=='play'||!p.alive||p.tx_===undefined){if(p.tx_!==undefined){p.x=p.tx_;p.y=p.ty_}return}
