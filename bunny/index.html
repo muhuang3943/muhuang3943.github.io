@@ -1,24 +1,24 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>兔兔拔萝卜 联机版</title>
-<meta name="claude:search" content="一个可爱的兔子拔萝卜对战小游戏：在萝卜田里连续点击成熟的红萝卜把它拔出来，谁先点满就算谁的。可以单人和电脑兔子抢，也可以用房间号和朋友在两部手机上联机对战。拔到白萝卜会扣分，彩色萝卜加 25 分。单人共三关，每关四十秒，越往后萝卜坑越多、长得越快，成绩记入本机排行榜。属于手速点击、抢夺类休闲游戏。">
+<title>兔兔拔蘿蔔 聯機版</title>
+<meta name="claude:search" content="一個可愛的兔子拔蘿蔔對戰小遊戲：在蘿蔔田裡連續點選成熟的紅蘿蔔把它拔出來，誰先點滿就算誰的。可以單人和電腦兔子搶，也可以用房間號和朋友在兩部手機上聯機對戰。拔到白蘿蔔會扣分，彩色蘿蔔加 25 分。單人共三關，每關四十秒，越往後蘿蔔坑越多、長得越快，成績記入本機排行榜。屬於手速點選、搶奪類休閒遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: cute, bouncy, a little frantic
    IDEA a picture-book carrot patch on a sunny hill, two bunnies racing for the same carrot
    PICTURE the live field of soil holes, sprouts wiggling, tug rings in each bunny's colour
    COLOUR grass green ground, warm soil, carrot orange, my bunny pink, rival bunny grey-blue
-   TYPE ZCOOL KuaiLe for names and numbers + Noto Sans SC
+   TYPE Huninn (Traditional Chinese rounded) for names and numbers + Noto Sans TC
    LAYOUT slim scoreboard with both bunnies over a full-height field; same on a phone */
 :root{color-scheme:light;--grass:#86cf5e;--ink:#3a2a20;--car:#ff7a1a;--me:#ff79a8;--ai:#6f8fb8;--cream:#fff8ec}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:linear-gradient(#bfe9ff 0,#dff4ff 90px,var(--grass) 90px);color:var(--ink);font:16px/1.5 "Noto Sans SC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;padding:8px max(12px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom))}
-.num,h1,h2,.big{font-family:"ZCOOL KuaiLe","Noto Sans SC",sans-serif;font-weight:400}
+body{background:linear-gradient(#bfe9ff 0,#dff4ff 90px,var(--grass) 90px);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;padding:8px max(12px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom))}
+.num,h1,h2,.big{font-family:"Huninn","Noto Sans TC",sans-serif;font-weight:400}
 header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;max-width:900px;width:100%;margin:0 auto}
 .pl{display:flex;align-items:center;gap:8px;background:var(--cream);border-radius:16px;padding:4px 12px 4px 4px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .pl.r{flex-direction:row-reverse;padding:4px 4px 4px 12px;text-align:right}
@@ -39,7 +39,7 @@ header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,
 .hole.ready svg .plant{animation:wig .6s ease-in-out infinite alternate;transform-origin:50% 62%}
 .hole.tap svg .plant{animation:none;transform:translateY(-4%) scaleY(1.06)}
 @keyframes wig{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
-.pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:22px "ZCOOL KuaiLe",sans-serif;pointer-events:none;animation:up .9s ease-out forwards;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
+.pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:22px "Huninn",sans-serif;pointer-events:none;animation:up .9s ease-out forwards;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
 @keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
 .ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(58,42,32,.35);z-index:5}
 .ov.hide{display:none}
@@ -52,7 +52,7 @@ header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,
 .rules li{display:flex;gap:8px;align-items:flex-start}
 .rules b{flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-button.b{font:20px "ZCOOL KuaiLe","Noto Sans SC",sans-serif;min-height:50px;padding:0 24px;border-radius:99px;border:0;background:var(--car);color:#fff;cursor:pointer;box-shadow:0 5px 0 #c4520a}
+button.b{font:20px "Huninn","Noto Sans TC",sans-serif;min-height:50px;padding:0 24px;border-radius:99px;border:0;background:var(--car);color:#fff;cursor:pointer;box-shadow:0 5px 0 #c4520a}
 button.b.alt{background:#fff;color:var(--ink);box-shadow:0 5px 0 #d8c8b4}
 button.b.duo{background:var(--ai);box-shadow:0 5px 0 #4a6a94}
 button.b:active{transform:translateY(4px);box-shadow:0 1px 0 #c4520a}
@@ -61,11 +61,11 @@ button.b:focus-visible{outline:3px solid var(--me);outline-offset:3px}
 .quick{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:#6b5546;margin-top:12px;min-height:44px}
 .quick input{width:20px;height:20px;accent-color:var(--car)}
 .join{display:flex;gap:8px;justify-content:center;margin:14px 0 4px}
-.join input{font:24px "ZCOOL KuaiLe",sans-serif;width:9em;max-width:100%;min-height:50px;border-radius:14px;border:2px solid #d8c8b4;background:#fff;text-align:center;letter-spacing:.2em;color:var(--ink)}
+.join input{font:24px "Huninn",sans-serif;width:9em;max-width:100%;min-height:50px;border-radius:14px;border:2px solid #d8c8b4;background:#fff;text-align:center;letter-spacing:.2em;color:var(--ink)}
 .join input:focus{outline:3px solid var(--me);border-color:transparent}
 .code{font-size:64px;line-height:1;letter-spacing:.15em;color:var(--car);margin:4px 0 8px}
 .lvpick{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 14px;font-size:16px}
-.lvpick select{font:16px "Noto Sans SC",sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #d8c8b4;background:#fff;color:var(--ink)}
+.lvpick select{font:16px "Noto Sans TC",sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #d8c8b4;background:#fff;color:var(--ink)}
 .st{font-weight:700;margin:8px 0}
 .st.ok{color:#2f9a4a}.st.wait{color:#b07a2a}.st.bad{color:#e5484d}
 table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
@@ -88,10 +88,10 @@ tr.me td{background:#ffe3ee;font-weight:700}
 <body>
 <header>
   <div class="pl"><svg viewBox="0 0 60 60" id="avMe"></svg><div><small>我</small><span class="num" id="sMe">0</span></div></div>
-  <div class="mid" id="midBox"><small id="lvl">第 1 关</small><span class="num" id="time">0:40</span></div>
+  <div class="mid" id="midBox"><small id="lvl">第 1 關</small><span class="num" id="time">0:40</span></div>
   <div class="pl r"><svg viewBox="0 0 60 60" id="avAi"></svg><div><small id="nOpp">灰灰</small><span class="num" id="sAi">0</span></div></div>
 </header>
-<div class="goal"><i id="goalBar" style="width:0"></i><span id="goalTxt">过关目标 0 / 60</span></div>
+<div class="goal"><i id="goalBar" style="width:0"></i><span id="goalTxt">過關目標 0 / 60</span></div>
 <div id="field"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset=".25" stop-color="#ffb000"/><stop offset=".5" stop-color="#4cc96b"/><stop offset=".75" stop-color="#3fa7ff"/><stop offset="1" stop-color="#a55bff"/></linearGradient></defs></svg>
 
@@ -141,7 +141,7 @@ function layout(){const n=holes.length;if(!n)return;const r=field.getBoundingCli
 const fro=new ResizeObserver(layout);fro.observe(field);
 
 function buildField(n){holes=[];field.innerHTML='';
-  for(let i=0;i<n;i++){const b=document.createElement('button');b.className='hole';b.setAttribute('aria-label','萝卜坑 '+(i+1));
+  for(let i=0;i<n;i++){const b=document.createElement('button');b.className='hole';b.setAttribute('aria-label','蘿蔔坑 '+(i+1));
     const h={i,el:b,st:'empty',t:0,dur:1,kind:0,p:[0,0],cool:Math.random()*1.5,key:''};
     b.addEventListener('pointerdown',e=>{e.preventDefault();onTap(h)});
     b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onTap(h)}});
@@ -184,66 +184,66 @@ function run(){cancelAnimationFrame(raf);last=performance.now();raf=requestAnima
 
 function fmt(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function hud(){if(!G)return;const me=G.sc[ME],op=G.sc[1-ME];$('sMe').textContent=me;$('sAi').textContent=op;$('nOpp').textContent=MODE==='solo'?'灰灰':'朋友';
-  $('lvl').textContent=MODE==='solo'?`第 ${G.lv} 关 / ${MAXLV}`:`对战 · 第 ${G.lv} 关`;$('time').textContent=fmt(G.left);$('midBox').classList.toggle('warn',G.left<=10&&G.state==='play');
-  if(MODE==='solo'){const L=LV(G.lv);$('goalBar').style.width=Math.max(0,Math.min(100,me/L.goal*100))+'%';$('goalTxt').textContent=`过关目标 ${Math.max(0,me)} / ${L.goal}`}
+  $('lvl').textContent=MODE==='solo'?`第 ${G.lv} 關 / ${MAXLV}`:`對戰 · 第 ${G.lv} 關`;$('time').textContent=fmt(G.left);$('midBox').classList.toggle('warn',G.left<=10&&G.state==='play');
+  if(MODE==='solo'){const L=LV(G.lv);$('goalBar').style.width=Math.max(0,Math.min(100,me/L.goal*100))+'%';$('goalTxt').textContent=`過關目標 ${Math.max(0,me)} / ${L.goal}`}
   else{const a=Math.max(0,me),b=Math.max(0,op),t=a+b;$('goalBar').style.width=(t?a/t*100:50)+'%';$('goalTxt').textContent=`我 ${me} : ${op} 朋友`}}
 
 function show(html){$('card').innerHTML=html;$('ov').classList.remove('hide')}
 function hide(){$('ov').classList.add('hide')}
-function cdCard(lv){const L=LV(lv);show(`<h2>${MODE==='solo'?'第 '+lv+' 关':'对战开始'}</h2><p>${L.holes} 个萝卜坑，白萝卜约 ${Math.round(L.white*100)}%<br>${MODE==='solo'?'目标：'+L.goal+' 分':'抢到更多萝卜的兔兔获胜'}</p><div class="big num" id="cd" style="font-size:64px;color:#ff7a1a">3</div>`)}
+function cdCard(lv){const L=LV(lv);show(`<h2>${MODE==='solo'?'第 '+lv+' 關':'對戰開始'}</h2><p>${L.holes} 個蘿蔔坑，白蘿蔔約 ${Math.round(L.white*100)}%<br>${MODE==='solo'?'目標：'+L.goal+' 分':'搶到更多蘿蔔的兔兔獲勝'}</p><div class="big num" id="cd" style="font-size:64px;color:#ff7a1a">3</div>`)}
 
 /* ---------- solo ---------- */
-function boardHTML(hl){if(!board.length)return '<div class="empty">还没有成绩，快来创造第一个纪录！</div>';
-  return `<table><thead><tr><th>名次</th><th class="n">总分</th><th class="n">到达关卡</th><th>日期</th></tr></thead><tbody>${board.map((r,i)=>`<tr class="${r.id===hl?'me':''}"><td>${i===0?'🥕 ':''}${i+1}</td><td class="n">${+r.score||0}</td><td class="n">${r.lv===MAXLV&&r.clear?'全通关':'第 '+(+r.lv||1)+' 关'}</td><td>${esc(r.date||'')}</td></tr>`).join('')}</tbody></table>`}
+function boardHTML(hl){if(!board.length)return '<div class="empty">還沒有成績，快來創造第一個紀錄！</div>';
+  return `<table><thead><tr><th>名次</th><th class="n">總分</th><th class="n">到達關卡</th><th>日期</th></tr></thead><tbody>${board.map((r,i)=>`<tr class="${r.id===hl?'me':''}"><td>${i===0?'🥕 ':''}${i+1}</td><td class="n">${+r.score||0}</td><td class="n">${r.lv===MAXLV&&r.clear?'全通關':'第 '+(+r.lv||1)+' 關'}</td><td>${esc(r.date||'')}</td></tr>`).join('')}</tbody></table>`}
 
 function menu(){G=null;cancelAnimationFrame(raf);
-  show(`<h1>兔兔拔萝卜</h1>
+  show(`<h1>兔兔拔蘿蔔</h1>
   <svg class="hero" viewBox="0 0 300 130"><ellipse cx="150" cy="118" rx="140" ry="10" fill="#6bb948"/><g transform="translate(18 40) scale(1.25)">${bunny('#fff','#ffb3cc')}</g><g transform="translate(207 40) scale(1.25)">${bunny('#c9d6e6','#9fb3cc')}</g>
   <path d="M150 70 C138 48 126 40 126 24 C140 32 147 48 150 70Z" fill="#4caf3a"/><path d="M150 70 C162 48 174 40 174 24 C160 32 153 48 150 70Z" fill="#5fc248"/><path d="M132 74 Q132 66 150 66 Q168 66 168 74 Q164 96 150 108 Q136 96 132 74Z" fill="#ff7a1a"/><path d="M95 84 h30 M175 84 h30" stroke="#3a2a20" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6"/></svg>
-  <ul class="rules"><li><b style="background:#ff7a1a">1</b>萝卜长好会摇晃，连点 ${TAPS} 下拔出来，红萝卜 +10</li><li><b style="background:#6f8fb8">2</b>对手也会来抢，同一根萝卜谁先点满 ${TAPS} 下算谁的</li><li><b style="background:#9aa39a">3</b>小心白萝卜，拔到 −15；彩色萝卜 +25！</li><li><b style="background:#ff79a8">4</b>单人共 ${MAXLV} 关，每关 40 秒，达到目标分才能过关</li></ul>
-  <div class="btns"><button class="b" id="bStart">单人挑战</button><button class="b duo" id="bNet">联机对战</button><button class="b alt" id="bBoard">排行榜</button></div>
-  <label class="quick"><input type="checkbox" id="quick"> 快速试玩（单人每关 30 秒）</label>`);
+  <ul class="rules"><li><b style="background:#ff7a1a">1</b>蘿蔔長好會搖晃，連點 ${TAPS} 下拔出來，紅蘿蔔 +10</li><li><b style="background:#6f8fb8">2</b>對手也會來搶，同一根蘿蔔誰先點滿 ${TAPS} 下算誰的</li><li><b style="background:#9aa39a">3</b>小心白蘿蔔，拔到 −15；彩色蘿蔔 +25！</li><li><b style="background:#ff79a8">4</b>單人共 ${MAXLV} 關，每關 40 秒，達到目標分才能過關</li></ul>
+  <div class="btns"><button class="b" id="bStart">單人挑戰</button><button class="b duo" id="bNet">聯機對戰</button><button class="b alt" id="bBoard">排行榜</button></div>
+  <label class="quick"><input type="checkbox" id="quick"> 快速試玩（單人每關 30 秒）</label>`);
   $('bStart').onclick=()=>startRun($('quick').checked);$('bBoard').onclick=()=>showBoard();$('bNet').onclick=netMenu}
-function showBoard(hl){show(`<h2>排行榜</h2><p>本机前 10 名，挑战超越自己！</p>${boardHTML(hl)}<div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=menu}
+function showBoard(hl){show(`<h2>排行榜</h2><p>本機前 10 名，挑戰超越自己！</p>${boardHTML(hl)}<div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=menu}
 
 function startRun(quick){MODE='solo';ME=0;G={lv:1,total:0,quick,sc:[0,0],left:0,state:'idle',ev:[]};startLevel()}
 function startLevel(){G.sc=[0,0];G.ev=[];G.left=G.quick?30:ROUND;G.state='count';G.cd=3;ai={target:null,wait:1,acc:0};buildField(LV(G.lv).holes);hud();cdCard(G.lv);run()}
 function endLevel(){const L=LV(G.lv),me=G.sc[0],pass=me>=L.goal;G.total+=Math.max(0,me);
   const stars=pass?(me>=L.goal*1.5?3:me>=L.goal*1.2?2:1):0;
-  if(pass&&G.lv<MAXLV){show(`<h2>过关啦！</h2><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div><div class="sum"><div><small>我</small><span class="num">${me}</span></div><div><small>灰灰</small><span class="num">${G.sc[1]}</span></div></div><p>累计总分 ${G.total}</p><div class="btns"><button class="b" id="bNext">下一关</button></div>`);$('bNext').onclick=()=>{G.lv++;startLevel()}}
+  if(pass&&G.lv<MAXLV){show(`<h2>過關啦！</h2><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div><div class="sum"><div><small>我</small><span class="num">${me}</span></div><div><small>灰灰</small><span class="num">${G.sc[1]}</span></div></div><p>累計總分 ${G.total}</p><div class="btns"><button class="b" id="bNext">下一關</button></div>`);$('bNext').onclick=()=>{G.lv++;startLevel()}}
   else finishRun(pass)}
 function finishRun(clear){const id=Date.now(),d=new Date(),rec={id,score:G.total,lv:G.lv,clear,date:`${d.getMonth()+1}/${d.getDate()}`};
   const prevBest=board[0]?.score??0;board.push(rec);board.sort((a,b)=>b.score-a.score||b.lv-a.lv);board=board.slice(0,10);try{localStorage.setItem(KEY,JSON.stringify(board))}catch(e){}
   const nb=G.total>prevBest;
-  show(`<h2>${clear?'全部通关！萝卜大王！':'挑战结束'}</h2><p>${clear?'':`第 ${G.lv} 关得 ${Math.max(0,G.sc[0])} 分，目标 ${LV(G.lv).goal} 分。`}</p><div class="sum"><div><small>总分</small><span class="num">${G.total}</span></div><div><small>到达</small><span class="num">第 ${G.lv} 关</span></div></div>${nb?'<p style="color:#e8457f;font-weight:700">新纪录！超越了自己！</p>':`<p>个人最佳 ${board[0].score} 分，下次再超越！</p>`}${boardHTML(id)}<div class="btns"><button class="b" id="bAgain">再来一次</button><button class="b alt" id="bMenu">主菜单</button></div>`);
+  show(`<h2>${clear?'全部通關！蘿蔔大王！':'挑戰結束'}</h2><p>${clear?'':`第 ${G.lv} 關得 ${Math.max(0,G.sc[0])} 分，目標 ${LV(G.lv).goal} 分。`}</p><div class="sum"><div><small>總分</small><span class="num">${G.total}</span></div><div><small>到達</small><span class="num">第 ${G.lv} 關</span></div></div>${nb?'<p style="color:#e8457f;font-weight:700">新紀錄！超越了自己！</p>':`<p>個人最佳 ${board[0].score} 分，下次再超越！</p>`}${boardHTML(id)}<div class="btns"><button class="b" id="bAgain">再來一次</button><button class="b alt" id="bMenu">主選單</button></div>`);
   const q=G.quick;$('bAgain').onclick=()=>startRun(q);$('bMenu').onclick=menu}
 
 /* ---------- online (two phones) ---------- */
 function netMenu(){const ok=netState==='ok';
-  show(`<h2>联机对战</h2><p>两部手机一起抢同一片萝卜田！</p>
-  <div class="st ${ok?'ok':netState==='wait'?'wait':'bad'}" id="netSt">${ok?'准备好了，可以开房间':'联机组件没有载入，请确认手机已连上网络后重新打开页面。'}</div>
-  <div class="btns"><button class="b" id="bCreate" ${ok?'':'disabled'}>创建房间</button></div>
-  <div class="join"><input id="codeIn" inputmode="numeric" maxlength="4" placeholder="房间号" aria-label="输入 4 位房间号" autocomplete="off"><button class="b duo" id="bJoin" ${ok?'':'disabled'}>加入</button></div>
-  <p class="note">一个人创建房间，把 4 位房间号告诉朋友；朋友打开同一个游戏网址，输入房间号加入。两部手机都要连上网络，不需要登录。</p>
+  show(`<h2>聯機對戰</h2><p>兩部手機一起搶同一片蘿蔔田！</p>
+  <div class="st ${ok?'ok':netState==='wait'?'wait':'bad'}" id="netSt">${ok?'準備好了，可以開房間':'聯機元件沒有載入，請確認手機已連上網路後重新開啟頁面。'}</div>
+  <div class="btns"><button class="b" id="bCreate" ${ok?'':'disabled'}>建立房間</button></div>
+  <div class="join"><input id="codeIn" inputmode="numeric" maxlength="4" placeholder="房間號" aria-label="輸入 4 位房間號" autocomplete="off"><button class="b duo" id="bJoin" ${ok?'':'disabled'}>加入</button></div>
+  <p class="note">一個人建立房間，把 4 位房間號告訴朋友；朋友開啟同一個遊戲網址，輸入房間號加入。兩部手機都要連上網路，不需要登入。</p>
   <div class="btns"><button class="b alt" id="bBack">返回</button></div>`);
   $('bBack').onclick=menu;$('bCreate').onclick=createRoom;
   const go=()=>{const v=$('codeIn').value.replace(/\D/g,'');if(v.length===4)joinRoom(v);else $('codeIn').focus()};$('bJoin').onclick=go;$('codeIn').onkeydown=e=>{if(e.key==='Enter')go()}}
 
 function createRoom(tries){tries=tries||0;room.close();MODE='host';ME=0;code=String(1000+Math.floor(Math.random()*9000));opp=null;lobbyOpp=null;
   G={state:'lobby',lv:hostLv,g:gN,sc:[0,0],left:ROUND,cd:0,ev:[]};
-  show(`<h2>正在开房间…</h2><div class="st wait">连接网络中</div>`);
+  show(`<h2>正在開房間…</h2><div class="st wait">連線網路中</div>`);
   room.host(code,(err,first)=>{if(MODE!=='host')return;
     if(err&&first&&err.type==='unavailable-id'&&tries<5)return createRoom(tries+1);
     if(err){netError(err);return}
     lobbyCard(true);publish(true);onRoom()})}
 function netError(err){const t=err&&err.type;cancelAnimationFrame(raf);
-  const msg=t==='peer-unavailable'?`没有找到房间 ${code}。请确认房间号，并确认朋友已经创建房间、停留在房间页面。`:t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'?'网络连接中断了，请检查网络后再试一次。':'连接失败，请再试一次。';
-  lastPh='err';show(`<h2>连接不上</h2><p>${msg}</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=()=>{leaveRoom();netMenu()}}
+  const msg=t==='peer-unavailable'?`沒有找到房間 ${code}。請確認房間號，並確認朋友已經建立房間、停留在房間頁面。`:t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'?'網路連線中斷了，請檢查網路後再試一次。':'連線失敗，請再試一次。';
+  lastPh='err';show(`<h2>連線不上</h2><p>${msg}</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=()=>{leaveRoom();netMenu()}}
 function lobbyCard(force){const has=!!opp;if(!force&&has===lobbyOpp)return;lobbyOpp=has;
-  show(`<h2>房间号</h2><div class="code num">${code}</div><p>把房间号告诉朋友，朋友在「联机对战」里输入它。</p>
-  <div class="st ${has?'ok':'wait'}">${has?'朋友已加入，可以开始了！':'等待朋友加入…'}</div>
-  <label class="lvpick">关卡难度 <select id="lvSel">${Array.from({length:MAXLV},(_,i)=>`<option value="${i+1}" ${i+1===hostLv?'selected':''}>第 ${i+1} 关（${LV(i+1).holes} 个坑）</option>`).join('')}</select></label>
-  <div class="btns"><button class="b" id="bGo" ${has?'':'disabled'}>开始对战</button><button class="b alt" id="bLeave">离开房间</button></div>`);
+  show(`<h2>房間號</h2><div class="code num">${code}</div><p>把房間號告訴朋友，朋友在「聯機對戰」裡輸入它。</p>
+  <div class="st ${has?'ok':'wait'}">${has?'朋友已加入，可以開始了！':'等待朋友加入…'}</div>
+  <label class="lvpick">關卡難度 <select id="lvSel">${Array.from({length:MAXLV},(_,i)=>`<option value="${i+1}" ${i+1===hostLv?'selected':''}>第 ${i+1} 關（${LV(i+1).holes} 個坑）</option>`).join('')}</select></label>
+  <div class="btns"><button class="b" id="bGo" ${has?'':'disabled'}>開始對戰</button><button class="b alt" id="bLeave">離開房間</button></div>`);
   $('lvSel').onchange=e=>{hostLv=+e.target.value};$('bGo').onclick=()=>hostStart(hostLv);$('bLeave').onclick=leaveRoom}
 function hostStart(lv){if(!opp){G.state='lobby';lobbyCard(true);publish(true);return}
   hostLv=lv;gN++;G={state:'count',cd:3,lv,g:gN,sc:[0,0],left:ROUND,ev:[]};seen=[];ai=null;buildField(LV(lv).holes);hud();cdCard(lv);publish(true);run()}
@@ -252,7 +252,7 @@ function publish(force){if(MODE!=='host'||!room||!G)return;const now=performance
   room.presence({code,role:'host',s:{g:G.g,ph:G.state,lv:G.lv,left:Math.round(G.left*10)/10,cd:Math.round((G.cd||0)*10)/10,sc:G.sc,h:G.state==='lobby'?[]:holes.map(enc),ev:G.ev.slice(-6),why:G.why||''}}).catch(()=>{})}
 
 function joinRoom(c){MODE='guest';ME=1;code=c;myG=-1;myTaps=[];lastPh='';lastCd=-1;hostSeen=false;joinT=Date.now();
-  show(`<h2>加入房间</h2><div class="code num">${code}</div><div class="st wait">正在寻找房间…</div><div class="btns"><button class="b alt" id="bLeave">取消</button></div>`);$('bLeave').onclick=leaveRoom;
+  show(`<h2>加入房間</h2><div class="code num">${code}</div><div class="st wait">正在尋找房間…</div><div class="btns"><button class="b alt" id="bLeave">取消</button></div>`);$('bLeave').onclick=leaveRoom;
   room.close();room.join(code,(err)=>{if(MODE!=='guest')return;if(err){netError(err);return}sendGuest();onRoom()})}
 function sendGuest(){if(MODE!=='guest'||!room)return;room.presence({code,role:'guest',g:myG,taps:myTaps.slice()}).catch(()=>{})}
 
@@ -261,7 +261,7 @@ function onRoom(){if(!room||MODE==='solo')return;
   if(MODE==='host'){const o=ps.find(p=>p.presence.role==='guest')||null;const had=!!opp;opp=o;
     if(o&&G&&G.state==='play'&&o.presence.g===G.g&&Array.isArray(o.presence.taps)){
       o.presence.taps.forEach((v,i)=>{v=Math.floor(+v)||0;const d=v-(seen[i]||0);if(d>0){seen[i]=v;const h=holes[i];if(h)for(let k=0;k<Math.min(d,TAPS);k++)tap(h,1)}})}
-    if(!o&&had&&G&&(G.state==='play'||G.state==='count')){G.why='朋友离开了房间';G.state='done';cancelAnimationFrame(raf);publish(true);onlineResult()}
+    if(!o&&had&&G&&(G.state==='play'||G.state==='count')){G.why='朋友離開了房間';G.state='done';cancelAnimationFrame(raf);publish(true);onlineResult()}
     if(G&&G.state==='lobby')lobbyCard()}
   else{const hst=ps.find(p=>p.presence.role==='host');if(hst&&hst.presence.s&&typeof hst.presence.s==='object'){hostSeen=true;applyHost(hst.presence.s)}}}
 
@@ -274,22 +274,22 @@ function applyHost(s){const g=Math.floor(+s.g)||0,ph=String(s.ph||''),h=Array.is
   if(Array.isArray(s.ev))for(const v of s.ev){const id=+v?.id||0;if(id>lastEv){lastEv=id;const o=holes[+v.i];if(o)popFor(o,+v.pts||0,+v.who)}}
   hud();
   if(ph!==lastPh){lastPh=ph;
-    if(ph==='lobby')show(`<h2>已加入房间</h2><div class="code num">${code}</div><div class="st ok">等待房主开始对战…</div><div class="btns"><button class="b alt" id="bLeave">离开房间</button></div>`),$('bLeave').onclick=leaveRoom;
+    if(ph==='lobby')show(`<h2>已加入房間</h2><div class="code num">${code}</div><div class="st ok">等待房主開始對戰…</div><div class="btns"><button class="b alt" id="bLeave">離開房間</button></div>`),$('bLeave').onclick=leaveRoom;
     else if(ph==='count'){cdCard(G.lv);lastCd=-1}
     else if(ph==='play')hide();
     else if(ph==='done')onlineResult()}
   if(ph==='count'&&$('cd')){const c=Math.ceil(G.cd);if(c!==lastCd){lastCd=c;$('cd').textContent=c>0?c:'拔！'}}}
 
-function onlineResult(){const me=G.sc[ME],op=G.sc[1-ME],t=me>op?'你赢啦！':me<op?'朋友赢了':'平手！';
+function onlineResult(){const me=G.sc[ME],op=G.sc[1-ME],t=me>op?'你贏啦！':me<op?'朋友贏了':'平手！';
   show(`<h2>${t}</h2>${G.why?`<p>${esc(G.why)}</p>`:''}<div class="sum"><div><small>我</small><span class="num">${me}</span></div><div><small>朋友</small><span class="num">${op}</span></div></div>
-  ${MODE==='host'?`<div class="btns"><button class="b" id="bRe">再来一局</button>${G.lv<MAXLV?'<button class="b duo" id="bUp">下一关</button>':''}<button class="b alt" id="bLeave">离开</button></div>`:`<div class="st wait">等房主开始下一局…</div><div class="btns"><button class="b alt" id="bLeave">离开房间</button></div>`}`);
+  ${MODE==='host'?`<div class="btns"><button class="b" id="bRe">再來一局</button>${G.lv<MAXLV?'<button class="b duo" id="bUp">下一關</button>':''}<button class="b alt" id="bLeave">離開</button></div>`:`<div class="st wait">等房主開始下一局…</div><div class="btns"><button class="b alt" id="bLeave">離開房間</button></div>`}`);
   $('bLeave').onclick=leaveRoom;if(MODE==='host'){const lv=G.lv;$('bRe').onclick=()=>hostStart(lv);if($('bUp'))$('bUp').onclick=()=>hostStart(lv+1)}}
 
 function leaveRoom(){if(room)room.close();MODE='solo';ME=0;code='';opp=null;cancelAnimationFrame(raf);demoField();menu()}
 
 const watch=setInterval(()=>{if(MODE!=='guest'||!room)return;const hst=room.peers().find(p=>!p.sameTab&&p.presence?.code===code&&p.presence?.role==='host');
-  if(lastPh==='err')return;if(!hst&&!hostSeen&&Date.now()-joinT>12000&&lastPh!=='nf'){lastPh='nf';show(`<h2>找不到房间</h2><p>没有找到房间 ${code}。请确认房间号，并确认朋友已经创建房间、停留在房间页面。</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=()=>{leaveRoom();netMenu()}}
-  if(!hst&&hostSeen&&lastPh!=='gone'){lastPh='gone';G&&(G.state='done');show(`<h2>房主离开了</h2><p>房间 ${code} 已经关闭。</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=leaveRoom}},1000);
+  if(lastPh==='err')return;if(!hst&&!hostSeen&&Date.now()-joinT>12000&&lastPh!=='nf'){lastPh='nf';show(`<h2>找不到房間</h2><p>沒有找到房間 ${code}。請確認房間號，並確認朋友已經建立房間、停留在房間頁面。</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=()=>{leaveRoom();netMenu()}}
+  if(!hst&&hostSeen&&lastPh!=='gone'){lastPh='gone';G&&(G.state='done');show(`<h2>房主離開了</h2><p>房間 ${code} 已經關閉。</p><div class="btns"><button class="b" id="bBack">返回</button></div>`);$('bBack').onclick=leaveRoom}},1000);
 
 /* phone-to-phone link (WebRTC via PeerJS), shaped like a tiny presence room */
 const PFX='tutu-carrot-v1-';
