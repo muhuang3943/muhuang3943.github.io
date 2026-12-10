@@ -51,6 +51,15 @@ body.land #stage{grid-column:2;grid-row:1/3;margin:0}
 body.land #pad{grid-column:1;grid-row:2;align-self:end;justify-self:center;margin-bottom:4px}
 body.land #bombBtn{grid-column:3;grid-row:2;align-self:end;justify-self:center;margin-bottom:10px}
 body.touch.land #quit{position:fixed;left:auto;right:max(10px,env(safe-area-inset-right));top:auto;bottom:max(130px,32%)}
+/* computer, wide screen: player cards on both sides so the map can use the full height */
+body.dside{display:grid;grid-template-columns:200px 1fr 200px;grid-template-rows:1fr auto;column-gap:12px}
+body.dside #hud{display:contents}
+body.dside .grp{display:flex;flex-direction:column;gap:8px;grid-row:1;align-self:center}
+body.dside .gl{grid-column:1}body.dside .gr{grid-column:3}body.dside .grp>*{order:0!important}
+body.dside .chip{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px}
+body.dside .chip .av{width:46px;height:46px;margin:0;flex:none}body.dside .chip .tx{min-width:0}
+body.dside .chip b{font-size:16px}body.dside .chip i{font-size:12px}body.dside #timer{font-size:28px}
+body.dside #stage{grid-column:2;grid-row:1;margin:0}body.dside #keys{grid-column:2;grid-row:2}
 #stage{touch-action:none;flex:1 1 0;min-height:0;display:grid;place-items:center;position:relative;margin-top:6px}
 canvas{display:block;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.18);background:#a6dc7c}
 #ctl{touch-action:none;flex:none;display:none;justify-content:space-between;align-items:center;padding:6px 18px 4px;height:168px}
@@ -250,7 +259,7 @@ function newGame(lvForce){
   let sp;if(teamMode){const sides=Math.random()<.5?[[0,3],[2,1]]:[[0,2],[3,1]];if(Math.random()<.5)sides.reverse();sp=slotChars.map((_,s)=>sides[slotTeams[s]].shift())}
   else sp=shuffle([0,1,2,3]);
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
-    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0}));
+    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,react:.2+Math.random()*.25}));
   return{lv,look,map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
     teams:teamMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,4).map(t=>TEAM_COL[t]):shuffle([0,1,2,3]),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
@@ -354,9 +363,14 @@ function netMove(p,I,d){if(p.net&&p.netPos&&!p.ai){p.moving=!!(I.dx||I.dy);if(I.
 function kill(p){p.alive=false;p.trap=0;p.dieT=performance.now();sfx('out')}
 
 /* ---------- computer players ---------- */
+let DV=null; // the computer player who is looking: it sees the board like a person would
+function seenRange(b){if(!DV||b.owner===DV.id||b.r==null)return b.r;b.guess=b.guess||{};
+  if(b.guess[DV.id]==null){const u=Math.random();b.guess[DV.id]=Math.max(1,b.r+(u<.22?-1:u<.32?1:0))} // others' blast size is a guess: sometimes 1 short, sometimes 1 long
+  return b.guess[DV.id]}
 function danger(extra){
   const D=new Float32Array(W*H).fill(Infinity);
-  const L=G.bombs.map(b=>({x:b.x,y:b.y,r:b.r,t:b.t}));if(extra)L.push(extra);
+  const L=G.bombs.filter(b=>!DV||b.hyp||b.owner===DV.id||FUSE-b.t>=(DV.react||.3)).map(b=>({x:b.x,y:b.y,r:seenRange(b),t:b.t})); 
+  if(extra)L.push(extra); // a new balloon is only noticed after a moment
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
   if(G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
@@ -379,7 +393,7 @@ function aiInput(p,dt){
   if(p.trap>0){if(p.inj>0){p.mashT-=dt;if(p.mashT<=0){p.mashT=9;I.bp++}}I.dx=I.dy=0;return I}
   p.aiT-=dt;
   const atT=p.tx>=0&&Math.abs(p.x-(p.tx+.5))<0.08&&Math.abs(p.y-(p.ty+.5))<0.08;
-  if(p.tx<0||p.aiT<=0||(atT&&p.aiT<0.08)){p.aiT=0.12;aiDecide(p,I)}
+  if(p.tx<0||p.aiT<=0||(atT&&p.aiT<0.08)){p.aiT=0.14+Math.random()*0.08;aiDecide(p,I)}
   if(p.tx>=0){const ddx=p.tx+.5-p.x,ddy=p.ty+.5-p.y;
     if(Math.abs(ddx)>0.04){I.dx=Math.sign(ddx);I.dy=0}else if(Math.abs(ddy)>0.04){I.dy=Math.sign(ddy);I.dx=0}else{I.dx=I.dy=0}}
   else I.dx=I.dy=0;
@@ -387,8 +401,8 @@ function aiInput(p,dt){
 }
 const openN=j=>{const x=j%W,y=(j/W)|0;let n=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y))n++}return n};
 const humanW=q=>q.ai?1:1.6; // the experts go after real people first
-function dangerMulti(L){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const D=danger(L[0]);G.bombs=save;return D}
-function bfsMulti(p,D,L,mg){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const r=bfs(p,D,L[0],null,mg);G.bombs=save;return r}
+function dangerMulti(L){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set(),hyp:1}))];const D=danger(L[0]);G.bombs=save;return D}
+function bfsMulti(p,D,L,mg){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set(),hyp:1}))];const r=bfs(p,D,L[0],null,mg);G.bombs=save;return r}
 function mateSafe(p,eb,D2){for(const q of G.ps){if(q===p||!q.alive||q.trap>0||!mate(q,p))continue;const [qx,qy]=cellOf(q);if(D2[qy*W+qx]===Infinity)continue;
   if(safeCount(bfs(q,D2,eb,null,q.ai?0.15:0.35),D2,1)<1)return false}return true}
 const needSafe=(p,x,y)=>G.ps.some(q=>q.alive&&foe(q,p)&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<5)?2:1;
@@ -400,7 +414,8 @@ function trapScore(p,x,y){const eb={x,y,r:p.range,t:FUSE},D2=danger(eb);let kill
     const n=safeCount(bfs(q,D2,eb,null,q.ai?0.15:0.3),D2,5); // real people need a moment to react
     if(n===0)kill+=humanW(q);else if(n<5)sq+=(5-n)*humanW(q)}
   return{kill,sq,D2,eb}}
-function aiDecide(p,I){
+function aiDecide(p,I){DV=p;try{aiDecide2(p,I)}finally{DV=null}}
+function aiDecide2(p,I){
   const strict=true; // being hit is costly: you can't free yourself without a 針筒
   const D=danger(),[sx,sy]=cellOf(p),s=sy*W+sx,{dist,par}=bfs(p,D);
   const firstStep=j=>{let c=j;while(par[c]>=0&&par[c]!==s)c=par[c];return c};
@@ -410,7 +425,10 @@ function aiDecide(p,I){
   if(D[s]!==Infinity){ // escape: nearest safe cell, preferring open ground over dead ends
     if(mine<p.max&&!bombAt(sx,sy)&&foesNear(sx,sy,p.range+3)){const ts=trapScore(p,sx,sy);
       if((ts.kill>0||ts.sq>=4)&&mateSafe(p,ts.eb,ts.D2)){const r2=bfs(p,ts.D2,ts.eb,null,0.6);if(safeCount(r2,ts.D2,strict?2:1)>=(strict?2:1)){I.bp++;p.aiT=0.03;return}}}
-    let best=-1,bd=99;for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const v=dist[j]-openN(j)*0.35;if(v<bd){bd=v;best=j}}
+    let best=-1,bd=99;for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const x=j%W,y=(j/W)|0;let v=dist[j]-openN(j)*0.35;
+      for(const b of G.bombs)if((b.x===x&&Math.abs(b.y-y)<=6)||(b.y===y&&Math.abs(b.x-x)<=6))v+=1.6; // people hide around a corner, out of the balloon's line
+      for(const q of G.ps)if(q!==p&&q.alive&&((Math.floor(q.x)===x&&Math.floor(q.y)===y)||(q.tx===x&&q.ty===y&&q.ai)))v+=3; // don't squeeze into someone else's hiding spot
+      if(v<bd){bd=v;best=j}}
     if(best<0){let bv=D[s]-0.01;const st=1/speedOf(p);for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]-dist[j]*st>bv){bv=D[j]-dist[j]*st;best=j}}
     if(best>=0)go(best);else{p.tx=sx;p.ty=sy}return}
   // finish a trapped foe / save a trapped teammate first
@@ -466,7 +484,7 @@ let CW=0,CHt=0,camX=0,camY=0,camG=null;
 const MINT=30; // on phones, never shrink tiles below this: the view follows your character instead
 function resize(){
   const tl=isTouch&&MODE!=='local2'; // two players on one keyboard: no on-screen buttons
-  document.body.classList.toggle('touch',tl);document.body.classList.toggle('land',tl&&innerWidth>innerHeight);
+  document.body.classList.toggle('touch',tl);document.body.classList.toggle('land',tl&&innerWidth>innerHeight);document.body.classList.toggle('dside',!tl&&!!G&&innerWidth>=innerHeight*1.3);
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
   T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));
   if(isTouch&&MODE!=='local2'&&T<MINT)T=MINT;
@@ -519,14 +537,14 @@ function draw(now,dt){
     else if(G.items[j]>=0){const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
       const im=ICON_IMG[ITEM_KEYS[G.items[j]]],k=G.items[j]===0?.56:.5;if(im.complete)cx.drawImage(im,X+T/2-T*k/2,Y+T*.5-T*k/2*(G.items[j]===0?1.25:1)+b,T*k,T*k*(G.items[j]===0?1.25:1))}}
   // fire
-  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=(FIRE+FADE-G.fires[j]<0.12?1:0.5)*Math.min(1,G.fires[j]/FADE),P=palOf(G.fown[j]);cx.globalAlpha=a;
+  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=(FIRE+FADE-G.fires[j]<0.12?1:0.5)*Math.min(1,G.fires[j]/FADE),P=PAL[0];cx.globalAlpha=a;
     if(d&1){cx.fillStyle=P.o;cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle=P.i;cx.fillRect(X,Y+T*.3,T,T*.4)}
     if(d&2){cx.fillStyle=P.o;cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle=P.i;cx.fillRect(X+T*.3,Y,T*.4,T)}
     if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,P.g[0]);g.addColorStop(.5,P.g[1]);g.addColorStop(1,P.g[2]);cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
     {const hi=ICON_IMG['heart'+PAL.indexOf(P)],z=(d&4?.55:.38)*T;if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
     cx.globalAlpha=1}
   // heart balloons (the "bombs"): swell and wobble faster just before they pop
-  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG['balloon'+colOf(b.owner)];if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
+  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG.balloon0;if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
     cx.save();cx.globalAlpha=al;cx.translate(X,Y);cx.rotate(rot);cx.drawImage(im,-w/2,-h*.62,w,h);cx.restore()};
   for(const b of G.bombs){const X=b.x*T+T/2,Y=b.y*T+T/2;
     cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.26,T*.07,0,0,7);cx.fill();balloon(b,X,Y,1,1)}
@@ -568,7 +586,7 @@ function draw(now,dt){
     {const f=Math.min(T*.75,CW/12);cx.font=`${f}px HuninnLocal,sans-serif`;cx.lineWidth=f*.2;const lt=`${LEVELS[G.lv].name}關卡`;cx.strokeText(lt,MX,MY-T*2);cx.fillText(lt,MX,MY-T*2);cx.font=`${T*2.6}px HuninnLocal,sans-serif`}
     // tell each player which balloon colour they got this round
     const fs=Math.min(T*.62,CW/14);cx.font=`${fs}px HuninnLocal,sans-serif`;cx.lineWidth=fs*.22;
-    mySlots.forEach((sl,k)=>{if(!G.ps[sl])return;const ci=colOf(sl),who=MODE==='local2'?(sl===0?'1P':'2P'):'你',t=G.teams?`${who}是${TEAM_NAME[G.ps[sl].team]}`:`${who}的氣球是${COL_NAME[ci]}`,y=MY+T*1.9+k*fs*2.2,
+    mySlots.forEach((sl,k)=>{if(!G.ps[sl])return;if(!G.teams)return;const ci=colOf(sl),who=MODE==='local2'?(sl===0?'1P':'2P'):'你',t=G.teams?`${who}是${TEAM_NAME[G.ps[sl].team]}`:`${who}的氣球是${COL_NAME[ci]}`,y=MY+T*1.9+k*fs*2.2,
       im=ICON_IMG['balloon'+ci],tw=cx.measureText(t).width,bw=fs*1.3;
       cx.strokeText(t,MX+bw*.55,y);cx.fillStyle=PAL[ci].f;cx.fillText(t,MX+bw*.55,y);cx.fillStyle='#fff';
       if(im.complete)cx.drawImage(im,MX-tw/2-bw*.55,y-bw*.62,bw,bw*1.25)})}
@@ -582,7 +600,7 @@ function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
     // 2 vs 2: 粉紅隊 on the left, 藍隊 on the right
     const L=G.teams?G.ps.filter(p=>p.team===0):[G.ps[0],G.ps[2]],Rt=G.teams?G.ps.filter(p=>p.team===1).reverse():[G.ps[3],G.ps[1]];
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):G.teams?(MODE==='local2'?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon'+colOf(p.id),11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}</i></div></div>`};
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -676,12 +694,12 @@ const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}"
 function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.display='none';
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
-  <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
-  <li>被炸到會被泡泡包住，${isTouch?'<b style="font-weight:400;color:#e5484d">連點畫面或愛心按鈕</b>':'<b style="font-weight:400;color:#e5484d">連按空白鍵</b>'}，按滿 7 下就逃出來</li>
-  <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
-  <li><b style="font-weight:400">各自對戰</b>：每一局隨機分配氣球顏色，留到最後的人獲勝</li>
-  <li><b style="font-weight:400">2 對 2</b>：粉紅隊對藍隊，隊友的氣球炸不到你；隊友被包住時，碰他一下就能救出來</li>
-  <li>規則可以選：<b style="font-weight:400">經典</b>、<b style="font-weight:400">一擊出局</b>（被炸到就出局）、<b style="font-weight:400">隊友救援</b>（2 對 2 才有，只能靠隊友救）</li></ul>
+  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒</li>
+  <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
+  <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
+  <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
+  <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">2 對 2</b>：粉紅隊對藍隊</li>
+  </ul>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
   <button class="b" id="m1">一個人玩（對電腦）</button>
   <button class="b blue" id="m3">連線對戰（2～4 人）</button>
