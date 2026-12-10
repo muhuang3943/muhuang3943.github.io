@@ -268,7 +268,7 @@ function newGame(lvForce){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,ch=lay[y][x];
     if((ch==='#'||ch==='~')&&!mids.has(x+','+y)){map[i]=1;look[i]=ch==='~'?1:0}
     else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;if(LV.k!==LV.t&&Math.random()<0.14){map[i]=4;continue} // 二、三號地圖：有些箱子可以推
-      const r=Math.random();if(r<0.80)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:6}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
+      const r=Math.random();if(r<0.85)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:r<0.80?6:7}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
   // random corners every round; in 2 vs 2 teammates share a side (left/right or top/bottom)
   let sp;if(teamMode){ // walk round the edge of the map; each team gets spawns next to each other
     let ring=NP>4?[0,4,2,1,5,3]:[0,2,1,3];const rot=Math.floor(Math.random()*ring.length);ring=[...ring.slice(rot),...ring.slice(0,rot)];if(Math.random()<.5)ring.reverse();
@@ -276,7 +276,7 @@ function newGame(lvForce){
     const byTeam=order.flatMap(t=>slotChars.map((_,s)=>s).filter(s=>slotTeams[s]===t));sp=[];byTeam.forEach((s,i)=>sp[s]=ring[i])}
   else sp=shuffle(SPN.map((_,k)=>k)).slice(0,NP);
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
-    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,react:.2+Math.random()*.25}));
+    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,kick:0,react:.2+Math.random()*.25}));
   return{lv,look,map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
     teams:teamMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,NP).map(t=>TEAM_COL[t]):shuffle([0,1,2,3,4,5]).slice(0,NP),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
@@ -348,6 +348,16 @@ function throwBomb(p,b){const [dx,dy]=p.dir||[p.face||1,0],free=(X,Y)=>inB(X,Y)&
   let extra=p.max-G.bombs.filter(q=>q.owner===p.id).length,k=kk,i=1;
   while(extra>0){k++;if(k%len===0)break;const [X,Y]=at(k);if(!free(X,Y))continue;
     G.bombs.push({x:X,y:Y,t:FUSE+i*0.12,r:p.range,owner:p.id,pass:new Set(),th:{fx:ox,fy:oy,dx,dy,k,t0:now+i*120}});extra--;i++}}
+// 藍色鞋子：走去碰氣球，氣球會往前滑，碰到障礙物（牆、箱子、氣球、人）才停
+const KICK_SPD=9;
+function tryKick(p,I){const dx=I.dx|0,dy=I.dy|0;if(!p.kick||p.trap>0||p.fly||(!dx===!dy))return;
+  const [x,y]=cellOf(p),off=dx?Math.abs(p.y-(y+.5)):Math.abs(p.x-(x+.5)),edge=dx?(p.x-(x+.5))*dx:(p.y-(y+.5))*dy;
+  if(off>0.25||edge<-0.05)return;const b=bombAt(x+dx,y+dy);if(!b||b.sl||b.pass.has(p.id)||(b.th&&performance.now()-b.th.t0<330))return;
+  if(!slideFree(b.x+dx,b.y+dy))return;b.sl={dx,dy,p:0};sfx('put')}
+const slideFree=(X,Y)=>inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y)&&!G.ps.some(q=>q.alive&&Math.abs(q.x-(X+.5))<0.9&&Math.abs(q.y-(Y+.5))<0.9);
+function slideBombs(dt){for(const b of G.bombs){if(!b.sl)continue;b.sl.p+=dt*KICK_SPD;
+  while(b.sl&&b.sl.p>=1){if(slideFree(b.x+b.sl.dx,b.y+b.sl.dy)){b.x+=b.sl.dx;b.y+=b.sl.dy;b.sl.p-=1;b.pass=new Set()}else b.sl=null}
+  if(b.sl&&!slideFree(b.x+b.sl.dx,b.y+b.sl.dy))b.sl=null}}
 function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}} 
   if(G.map[y*W+x]||bombAt(x,y))return; // 誰的氣球都可以：站在上面就能丟
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
@@ -381,11 +391,12 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
       p.trap-=dt;if(pressed&&p.inj>0){p.inj--;p.trap=0;p.inv=1.2;sfx('free')} // 針筒：自救一次
       if(p.trap>0)netMove(p,I,speedOf(p)*0.22*dt);
       else if(p.inv<=0)kill(p)
-    }else{netMove(p,I,speedOf(p)*dt);tryPush(p,I,dt);if(pressed)placeBomb(p)}
+    }else{netMove(p,I,speedOf(p)*dt);tryPush(p,I,dt);tryKick(p,I);if(pressed)placeBomb(p)}
     const [x,y]=cellOf(p),j=y*W+x;
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
-      G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
+      G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===7)p.kick=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
   }
+  slideBombs(dt);
   for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
   for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
   for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
@@ -490,7 +501,7 @@ function aiDecide2(p,I){
   // choose a goal
   const early=G.time>ROUND-60,C=[];
   for(let j=0;j<W*H;j++){if(dist[j]<0||D[j]!==Infinity)continue;const x=j%W,y=(j/W)|0;let sc=-dist[j]*0.9+Math.random()*0.15,bonus=0;
-    if(G.items[j]>=0){const t=G.items[j];sc+=12+(early?4:0)+(t===1&&p.range<5?3:0)+(t===0&&p.max<4?3:0)+(t===2&&p.spd<3?2:0)+(t===3?(p.inj?2:7):0)+(t===4?4:0)+(t===5?(p.owl||p.slow?0:3):0)+(t===6?(p.owl?1:8):0)}
+    if(G.items[j]>=0){const t=G.items[j];sc+=12+(early?4:0)+(t===1&&p.range<5?3:0)+(t===0&&p.max<4?3:0)+(t===2&&p.spd<3?2:0)+(t===3?(p.inj?2:7):0)+(t===4?4:0)+(t===5?(p.owl||p.slow?0:3):0)+(t===6?(p.owl?1:8):0)+(t===7?(p.kick?0:3):0)}
     if(openN(j)<=1&&foesNear(x,y,3.5))sc-=4;
     {let fd=99;for(const q of G.ps)if(q.alive&&foe(q,p))fd=Math.min(fd,(Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5))/humanW(q));if(fd<99)sc-=fd*(early?0.35:0.6)} // don't wait in dead ends next to a foe
     if(!bombAt(x,y)&&mine<p.max){const h=hitsFrom(x,y,p.range,p);bonus=h.soft*2+h.foe*5;
@@ -568,12 +579,14 @@ const ICON_SVG={
   syringe:SYRINGE_SVG,
   balloon:balloonSvg('#ff4f86','#d82a62'),
   heart:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffd232"/><stop offset="1" stop-color="#d99200"/></linearGradient></defs><path d="${HEART_D}" fill="url(#gd)" stroke="#a86a00" stroke-width="3"/><path d="M32 50 C18 40 11 32 11 22 C11 15 16 10 21 10" fill="none" stroke="#fff" stroke-width="2" opacity=".35" stroke-linecap="round"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".75"/><path d="M50 6 L52 13 L59 15 L52 17 L50 24 L48 17 L41 15 L48 13Z" fill="#fff" stroke="#e0a400" stroke-width="1"/></svg>`,
+  kick:'',
   shoe:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M22 32 C17 21 10 16 3 17 C4 20 5 22 8 23 C4 24 4 28 7 29 C4 31 6 35 10 35 C11 38 17 39 22 36Z" fill="#fff" stroke="#8aa6c8" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 27 C15 24 11 23 8 23 M20 31 C16 29 12 29 9 30" fill="none" stroke="#8aa6c8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 47 C17 38 18 28 21 22 L33 21 C35 27 38 30 45 32 C54 34 61 38 61 46Z" fill="#ea3349" stroke="#a5172b" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 24 C26 23 30 23 33 22" fill="none" stroke="#a5172b" stroke-width="2"/><path d="M34 27 L38 24 M37 30 L41 27 M40 32 L44 29" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M48 34 C53 35 58 39 60 44" fill="none" stroke="#ff8a98" stroke-width="2.4" stroke-linecap="round"/><path d="M16 46 L61 46 C63 46 63 52 60 52 L18 52 C15 52 14 46 16 46Z" fill="#fff" stroke="#a5172b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="25" cy="31" rx="2.4" ry="4" fill="#fff" opacity=".45"/></svg>`};
+ICON_SVG.kick=ICON_SVG.shoe.replace(/#ea3349/g,'#2f7fe0').replace(/#a5172b/g,'#1a4f9e').replace(/#ff8a98/g,'#8cc2ff');
 PAL.forEach((c,k)=>{ICON_SVG['balloon'+k]=balloonSvg(c.f,c.s);ICON_SVG['heart'+k]=heartSvg(c.f,c.s)});
 const iconUrl=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON_SVG[k]);
 const ICON_IMG={};for(const k in ICON_SVG){const i=new Image();i.src=iconUrl(k);ICON_IMG[k]=i}
 const ic=(k,sz=14)=>`<img src="${iconUrl(k)}" alt="" style="width:${sz}px;height:${sz}px;vertical-align:-2px">`;
-const ITEM_KEYS=['balloon0','heart','shoe','syringe','carpet','turtle','owl'];
+const ITEM_KEYS=['balloon0','heart','shoe','syringe','carpet','turtle','owl','kick'];
 const COL_NAME=['黃色','綠色','粉紅色','藍色','紫色','橘色'];
 const colOf=slot=>G.col[slot]|0,palOf=slot=>PAL[colOf(slot)];
 
@@ -599,7 +612,7 @@ function draw(now,dt){
   // heart balloons (the "bombs"): swell and wobble faster just before they pop
   const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG.balloon0;if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
     cx.save();cx.globalAlpha=al;cx.translate(X,Y);cx.rotate(rot);cx.drawImage(im,-w/2,-h*.62,w,h);cx.restore()};
-  for(const b of G.bombs){let X=b.x*T+T/2,Y=b.y*T+T/2;const k=b.th?(now-b.th.t0)/330:1;
+  for(const b of G.bombs){let X=(b.x+(b.sl?b.sl.dx*Math.min(b.sl.p,.99):0))*T+T/2,Y=(b.y+(b.sl?b.sl.dy*Math.min(b.sl.p,.99):0))*T+T/2;const k=b.th?(now-b.th.t0)/330:1;
     if(k<0)continue; // still waiting its turn to fly
     if(k<1){const th=b.th,dd=(th.k||0)*k,gx=(((th.fx+(th.dx||0)*dd)%W+W)%W)*T+T/2,gy=(((th.fy+(th.dy||0)*dd)%H+H)%H)*T+T/2;cx.fillStyle='rgba(0,0,0,.12)';cx.beginPath();cx.ellipse(gx,gy+T*.38,T*.2,T*.05,0,0,7);cx.fill();balloon(b,gx,gy-Math.sin(k*Math.PI)*T*1.3,1.1,1);continue}
     cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.26,T*.07,0,0,7);cx.fill();balloon(b,X,Y,1,1)}
@@ -657,14 +670,14 @@ function draw(now,dt){
 /* ---------- HUD ---------- */
 let hudKey='';
 function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
-  const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj,p.fly>0,p.slow,p.owl].join()).join('|')+mySlots+MODE;
+  const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj,p.fly>0,p.slow,p.owl,p.kick].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     // 2 vs 2: 粉紅隊 on the left, 藍隊 on the right
     const TS=G.teams?[...G.ps].sort((a,b)=>a.team-b.team||a.id-b.id):null,half=Math.ceil(G.ps.length/2);
     const L=G.teams?TS.slice(0,half):G.ps.filter((p,i)=>i%2===0),Rt=G.teams?TS.slice(half).reverse():G.ps.filter((p,i)=>i%2===1).reverse();
     $('hud').classList.toggle('many',G.ps.length>4);$('hud').style.gridTemplateColumns=`repeat(${Math.max(1,L.length)},minmax(0,1fr)) auto repeat(${Math.max(1,Rt.length)},minmax(0,1fr))`;
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):G.teams?(MODE==='local2'?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}</i></div></div>`};
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}${p.kick?` ${ic('kick',14)}`:''}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -762,7 +775,7 @@ const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}"
 function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.display='none';
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
-  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
+  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('kick',18)} 藍色鞋子（走去碰氣球，就能把氣球往前踢，碰到障礙物才停）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
   <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地；飛出地圖邊邊會從另一邊飛進來；你還能放幾顆氣球，就會一顆接一顆再多飛出去幾顆）</li>
@@ -928,8 +941,8 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lob
   G=newGame();ready.forEach(g=>G.ps[g.slot].net=true);inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
   const s={t:'st',lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
-    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl]),
-    b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0),b.th.dx,b.th.dy,b.th.k);return a}),f:[],it:[]};
+    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl,p.kick|0]),
+    b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0),b.th.dx,b.th.dy,b.th.k);if(b.sl){while(a.length<10)a.push(null);a.push(b.sl.dx,b.sl.dy,+b.sl.p.toFixed(2))}return a}),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
   for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2),G.fown[j]]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
   guests.forEach(g=>{if(g.slot>=0&&g.c.open){s.me=g.slot;try{g.c.send(s)}catch(e){}}})}
@@ -971,10 +984,10 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     const prevPh=G.phase,wasB=G.bombs.length;
     if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
-      if(p.trap<=0&&a[3]>0)sfx('gtrap');if(i===d.me&&(a[5]>p.max||a[6]>p.range||a[7]>p.spd||(a[12]|0)>p.inj||(a[13]&&!p.fly)||(a[15]&&!p.owl)||(a[14]&&!p.slow)))pickSnd(a[14]&&!p.slow&&a[14]!==2?5:0);p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';p.owlT=performance.now()}if(a[14]===2&&p.slow!==2)p.pirT=performance.now();p.slow=a[14]|0;p.owl=a[15]|0});
+      if(p.trap<=0&&a[3]>0)sfx('gtrap');if(i===d.me&&(a[5]>p.max||a[6]>p.range||a[7]>p.spd||(a[12]|0)>p.inj||(a[13]&&!p.fly)||(a[15]&&!p.owl)||(a[14]&&!p.slow)))pickSnd(a[14]&&!p.slow&&a[14]!==2?5:0);p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';p.owlT=performance.now()}if(a[14]===2&&p.slow!==2)p.pirT=performance.now();p.slow=a[14]|0;p.owl=a[15]|0;p.kick=a[16]|0});
     if(d.b.length>wasB)sfx('gput');
     const oldB=G.bombs,meP=G.ps[d.me],nowB=performance.now();
-    G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);const nb={x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass};if(b.length>4){nb.th=o&&o.th?o.th:{fx:b[4],fy:b[5],t0:nowB-b[6],dx:b[7],dy:b[8],k:b[9]};nb.pass=new Set()}else if(o&&o.th)nb.th=o.th;return nb});
+    G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);const nb={x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass};if(b.length>10)nb.sl={dx:b[10],dy:b[11],p:b[12]};if(b.length>4&&b[4]!=null){nb.th=o&&o.th?o.th:{fx:b[4],fy:b[5],t0:nowB-b[6],dx:b[7],dy:b[8],k:b[9]};nb.pass=new Set()}else if(o&&o.th)nb.th=o.th;return nb});
     oldB.forEach(q=>{if(q.pred&&nowB-q.pred<700&&!G.bombs.some(b=>(b.x===q.x&&b.y===q.y)||(b.th&&b.th.fx===q.x&&b.th.fy===q.y)))G.bombs.push(q)});
     const hadFire=G.fdir.some(v=>v);G.fdir.fill(0);G.fires.fill(0);d.f.forEach(([j,dir,t,o])=>{G.fdir[j]=dir;G.fires[j]=t;G.fown[j]=o|0});if(!hadFire&&d.f.length)sfx('gboom');
     G.items.fill(-1);d.it.forEach(([j,t])=>G.items[j]=t);
