@@ -127,7 +127,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 (()=>{
 'use strict';
 /* ---------- settings ---------- */
-const FLY=8,SLOW_K=0.55; // 魔毯 8 秒；騎烏龜時速度剩 55%
+const SLOW_K=0.55; // 騎烏龜時速度剩 55%
 const W=15,H=13,ROUND=180,FUSE=3.5,FIRE=0.45,FADE=0.15,BLAST=0.02,TRAP=5,BASE_SPD=3.7,SPD_UP=0.45;
 const CH=[
   {name:'麻咪',img:'img/me.png',head:1,c:'#f5a623'},
@@ -341,7 +341,6 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
     const I=p.ai?aiInput(p,dt):inp[p.id];
     const pressed=I.bp!==p.bpLast;p.bpLast=I.bp;
     p.inv=Math.max(0,p.inv-dt);
-    if(p.fly>0&&p.trap<=0){p.fly-=dt;if(p.fly<=0){p.fly=0;land(p)}}
     if(p.trap>0){
       p.trap-=dt;if(pressed&&p.inj>0){p.inj--;p.trap=0;p.inv=1.2;sfx('free')} // 針筒：自救一次
       if(p.trap>0)netMove(p,I,speedOf(p)*0.22*dt);
@@ -349,13 +348,13 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
     }else{netMove(p,I,speedOf(p)*dt);if(pressed)placeBomb(p)}
     const [x,y]=cellOf(p),j=y*W+x;
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
-      G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=FLY;else if(t===6){p.owl=1;p.slow=0}else{p.slow=1;p.owl=0}sfx('item')}
+      G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=1;p.owl=0}sfx('item')}
   }
   for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
   for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
   for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
   G.reveal=G.reveal.filter(j=>{if(G.fires[j]>0)return true;if(G.hid[j]>=0){G.items[j]=G.hid[j];G.hid[j]=-1}return false});
-  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FIRE+FADE-BLAST){if(p.owl||p.slow){p.lostK=p.owl?'owl':'turtle';p.owl=0;p.slow=0;p.owlT=performance.now();p.inv=1.2;sfx('free');continue} // 騎的貓頭鷹／烏龜替你擋一次，角色下來自己走
+  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FIRE+FADE-BLAST){if(p.fly||p.owl||p.slow){p.lostK=p.fly?'carpet':p.owl?'owl':'turtle';if(p.fly){p.fly=0;land(p)}else{p.owl=0;p.slow=0}p.owlT=performance.now();p.inv=1.2;sfx('free');continue} // 騎的貓頭鷹／烏龜替你擋一次，角色下來自己走
     // only the moment of the explosion hurts (left-over fire is harmless); it hits everyone
     p.deaths++;p.trap=trapTime();p.mash=0;p.mashT=0.35+Math.random()*0.25;sfx('trap')}}
   for(const p of G.ps){if(!p.alive||p.trap<=0)continue;
@@ -566,7 +565,7 @@ function draw(now,dt){
   for(const p of ps){const c={...CH[p.ch],c:PAL[colOf(p.id)].f};let alpha=1;
     if(!p.alive){const k=(now-p.dieT)/700;if(k>1)continue;alpha=1-k}
     const fl=p.fly>0&&p.alive,ow=!!p.owl&&p.alive&&!fl,X=p.x*T,tu=p.slow>0&&p.alive&&!fl&&!ow,Y=p.y*T-(fl?T*.28:ow?T*.55:tu?T*.36:0),bob=p.moving&&p.trap<=0&&!fl?Math.abs(Math.sin(now/90))*T*.08:0;
-    if(fl){const ci=ICON_IMG.carpet,w=T*1.15,wv=Math.sin(now/160)*T*.04,end=p.fly<2&&((now/120|0)%2);cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(X,Y+T*.66,T*.42,T*.1,0,0,7);cx.fill();
+    if(fl){const ci=ICON_IMG.carpet,w=T*1.15,wv=Math.sin(now/160)*T*.04,end=0;cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(X,Y+T*.66,T*.42,T*.1,0,0,7);cx.fill();
       if(ci.complete&&!end)cx.drawImage(ci,X-w/2,Y+T*.12+wv,w,w*.8)}
     {const k=(now-(p.owlT||0))/700;if(k>=0&&k<1){const oi=ICON_IMG[p.lostK||'owl'],w=T*1.1;cx.save();cx.globalAlpha=1-k;if(oi.complete)cx.drawImage(oi,X-w/2+k*T*.6,p.y*T-w*.6-k*T*1.6,w,w);cx.restore()}}
     cx.globalAlpha=alpha*(p.inv>0&&((now/80|0)%2)?0.5:1);
@@ -713,7 +712,7 @@ const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}"
 function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.display='none';
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
-  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去 8 秒可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時坐騎先被炸走，角色下來自己走</li>
+  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
@@ -908,7 +907,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     const prevPh=G.phase,wasB=G.bombs.length;
     if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
-      if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.owl?'owl':'turtle';p.owlT=performance.now()}p.slow=a[14]|0;p.owl=a[15]|0});
+      if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':'turtle';p.owlT=performance.now()}p.slow=a[14]|0;p.owl=a[15]|0});
     if(d.b.length>wasB)sfx('gput');
     const oldB=G.bombs,meP=G.ps[d.me],nowB=performance.now();
     G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);return {x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass}});
