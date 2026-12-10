@@ -118,7 +118,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 (()=>{
 'use strict';
 /* ---------- settings ---------- */
-const W=15,H=13,ROUND=180,FUSE=2.5,FIRE=0.45,FADE=0.15,TRAP=4,MASH=7,BASE_SPD=3.7,SPD_UP=0.45;
+const W=15,H=13,ROUND=180,FUSE=2.5,FIRE=0.45,FADE=0.15,TRAP=5,BASE_SPD=3.7,SPD_UP=0.45;
 const CH=[
   {name:'麻咪',img:'img/me.png',head:1,c:'#f5a623'},
   {name:'爸比',img:'img/husband.png',head:1,c:'#4caf74'},
@@ -229,9 +229,8 @@ let teamMode=false;        // false: everyone for themselves; true: 2 vs 2
 let slotTeams=[0,1,0,1];   // team per slot in 2 vs 2 (0 粉紅隊, 1 藍隊)
 const TEAM_NAME=['粉紅隊','藍隊'],TEAM_COL=[2,3];
 // rules: classic = mash to escape; ko = one hit and you're out; save (2 vs 2 only) = only a teammate can free you
-let ruleMode='classic';
-const RULE_NAME={classic:'經典',ko:'一擊出局',save:'隊友救援'},SAVE_TRAP=6,SAVE_ROUND=90; // 隊友救援 is a 1:30 timed round
-const trapTime=()=>G&&G.rule==='save'?SAVE_TRAP:TRAP;
+// the one rule: blasts hit everyone (you, teammates, foes); in a bubble only a teammate's touch or a 針筒 saves you
+const trapTime=()=>TRAP;
 function fillTeams(hum){const t=[...hum],n=[0,0];hum.forEach(x=>n[x]++);while(t.length<4){const k=n[0]<=n[1]?0:1;t.push(k);n[k]++}return t}
 let tally=[0,0,0,0];       // wins per character this session
 const inp=[0,1,2,3].map(()=>({dx:0,dy:0,bp:0,last:0}));
@@ -243,14 +242,14 @@ function newGame(lvForce){
   const safe=new Set();SPAWN.forEach(([x,y])=>{[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>safe.add((x+a)+','+(y+b)))});
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,ch=lay[y][x];
     if(ch==='#'||ch==='~'){map[i]=1;look[i]=ch==='~'?1:0}
-    else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;const r=Math.random();if(r<0.42)hid[i]=r<0.16?0:r<0.30?1:2}}
+    else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;const r=Math.random();if(r<0.47)hid[i]=r<0.16?0:r<0.30?1:r<0.42?2:3}}
   // random corners every round; in 2 vs 2 teammates share a side (left/right or top/bottom)
   let sp;if(teamMode){const sides=Math.random()<.5?[[0,3],[2,1]]:[[0,2],[3,1]];if(Math.random()<.5)sides.reverse();sp=slotChars.map((_,s)=>sides[slotTeams[s]].shift())}
   else sp=shuffle([0,1,2,3]);
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
-    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0}));
+    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0}));
   return{lv,look,map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
-    teams:teamMode,rule:ruleMode==='save'&&!teamMode?'classic':ruleMode,wteam:-1,col:teamMode?slotTeams.slice(0,4).map(t=>TEAM_COL[t]):shuffle([0,1,2,3]),time:teamMode&&ruleMode==='save'?SAVE_ROUND:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
+    teams:teamMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,4).map(t=>TEAM_COL[t]):shuffle([0,1,2,3]),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
 
 /* ---------- helpers ---------- */
@@ -315,7 +314,7 @@ function step(dt){
   if(G.phase==='count'){G.cd-=dt;if(G.cd<=0){G.phase='play';G.ps.forEach(p=>p.bpLast=inp[p.id].bp);sfx('go')}return}
   if(G.phase==='end'){return}
   G.time-=dt;
-  if(G.rule!=='save'&&G.time<SHRINK&&G.fallI<SPIRAL.length){ // no falling walls in the timed 隊友救援 round
+  if(G.time<SHRINK&&G.fallI<SPIRAL.length){ // walls fall in the last 40 s
 G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j/W)|0;
     if(G.map[j]!==1){G.map[j]=1;G.look[j]=0;G.items[j]=-1;G.hid[j]=-1;G.dirty=true;const b=bombAt(x,y);if(b)G.bombs.splice(G.bombs.indexOf(b),1);
       for(const p of G.ps){if(!p.alive)continue;const [a,c]=cellOf(p);if(a===x&&c===y)kill(p)}sfx('fall')}}}
@@ -324,26 +323,24 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
     const pressed=I.bp!==p.bpLast;p.bpLast=I.bp;
     p.inv=Math.max(0,p.inv-dt);
     if(p.trap>0){
-      p.trap-=dt;if(pressed&&G.rule!=='save'){p.mash++;if(p.mash>=MASH){p.trap=0;p.inv=1.2;sfx('free')}}
+      p.trap-=dt;if(pressed&&p.inj>0){p.inj--;p.trap=0;p.inv=1.2;sfx('free')} // 針筒：自救一次
       if(p.trap>0)netMove(p,I,speedOf(p)*0.22*dt);
-      else if(p.mash<MASH){kill(p)}
+      else if(p.inv<=0)kill(p)
     }else{netMove(p,I,speedOf(p)*dt);if(pressed)placeBomb(p)}
     const [x,y]=cellOf(p),j=y*W+x;
-    if(p.trap<=0&&G.items[j]>=0){const t=G.items[j];G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else p.spd=Math.min(5,p.spd+1);sfx('item')}
+    if(p.trap<=0&&G.items[j]>=0){const t=G.items[j];G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else p.inj=Math.min(3,p.inj+1);sfx('item')}
   }
   for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
   for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
   for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
   G.reveal=G.reveal.filter(j=>{if(G.fires[j]>0)return true;if(G.hid[j]>=0){G.items[j]=G.hid[j];G.hid[j]=-1}return false});
-  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FADE){const o=G.ps[G.fown[j]];if(o&&o!==p&&mate(o,p))continue; // a teammate's blast doesn't hurt
-    p.deaths++;if(G.rule==='ko'){kill(p);continue}
-    p.trap=trapTime();p.mash=0;sfx('trap')}}
+  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FADE){ // no friendly fire protection: everyone's blast hits everyone
+    p.deaths++;p.trap=trapTime();p.mash=0;p.mashT=0.35+Math.random()*0.25;sfx('trap')}}
   for(const p of G.ps){if(!p.alive||p.trap<=0)continue;
     for(const q of G.ps)if(q!==p&&q.alive&&q.trap<=0&&Math.hypot(q.x-p.x,q.y-p.y)<0.75){if(mate(q,p)){p.trap=0;p.mash=0;p.inv=1.2;sfx('free')}else kill(p);break}}
   const alive=G.ps.filter(p=>p.alive);
   if(G.teams){const ts=new Set(alive.map(p=>p.team));
     if(ts.size<=1||G.time<=0){G.time=Math.max(0,G.time);G.phase='end';G.winner=-1;G.wteam=ts.size===1?[...ts][0]:-1;
-      if(G.wteam<0&&G.rule==='save'&&ts.size>1){const d=teamDeaths();if(d[0]!==d[1])G.wteam=d[0]<d[1]?0:1}
       if(G.wteam>=0)G.ps.forEach(p=>{if(p.team===G.wteam)tally[p.ch]++});setTimeout(showResult,1100)}}
   else if(alive.length<=1||G.time<=0){G.time=Math.max(0,G.time);G.phase='end';G.winner=alive.length===1?alive[0].id:-1;if(alive.length===1)tally[alive[0].ch]++;setTimeout(showResult,1100)}
 }
@@ -358,7 +355,7 @@ function danger(extra){
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
   for(let j=0;j<W*H;j++)if(G.fires[j]>FADE)D[j]=Math.min(D[j],G.fires[j]-FADE-FIRE);
-  if(G.rule!=='save'&&G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
+  if(G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
   return D;
 }
 function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passable in time
@@ -375,7 +372,7 @@ function hitsFrom(x,y,r,self){let soft=0,n=0;
   blastCells(x,y,r,(X,Y,k,m)=>{if(m===2)soft++;for(const q of G.ps)if(q.alive&&foe(q,self)){const [a,b]=cellOf(q);if(a===X&&b===Y)n+=q.trap>0?0:1}});return{soft,foe:n}}
 function aiInput(p,dt){
   const I=inp[p.id];
-  if(p.trap>0){p.mashT-=dt;if(p.mashT<=0){p.mashT=0.1+Math.random()*0.06;I.bp++}I.dx=I.dy=0;return I}
+  if(p.trap>0){if(p.inj>0){p.mashT-=dt;if(p.mashT<=0){p.mashT=9;I.bp++}}I.dx=I.dy=0;return I}
   p.aiT-=dt;
   const atT=p.tx>=0&&Math.abs(p.x-(p.tx+.5))<0.08&&Math.abs(p.y-(p.ty+.5))<0.08;
   if(p.tx<0||p.aiT<=0||(atT&&p.aiT<0.08)){p.aiT=0.12;aiDecide(p,I)}
@@ -388,6 +385,8 @@ const openN=j=>{const x=j%W,y=(j/W)|0;let n=0;for(const [dx,dy] of [[1,0],[-1,0]
 const humanW=q=>q.ai?1:1.6; // the experts go after real people first
 function dangerMulti(L){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const D=danger(L[0]);G.bombs=save;return D}
 function bfsMulti(p,D,L,mg){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const r=bfs(p,D,L[0],null,mg);G.bombs=save;return r}
+function mateSafe(p,eb,D2){for(const q of G.ps){if(q===p||!q.alive||q.trap>0||!mate(q,p))continue;const [qx,qy]=cellOf(q);if(D2[qy*W+qx]===Infinity)continue;
+  if(safeCount(bfs(q,D2,eb,null,q.ai?0.15:0.35),D2,1)<1)return false}return true}
 function safeCount(r,D,cap){let n=0;for(let j=0;j<W*H;j++)if(r.dist[j]>=0&&D[j]===Infinity&&++n>=cap)break;return n}
 // How badly would a balloon of p at (x,y) hurt the other side? kill = foes left with no way out
 function trapScore(p,x,y){const eb={x,y,r:p.range,t:FUSE},D2=danger(eb);let kill=0,sq=0;
@@ -397,7 +396,7 @@ function trapScore(p,x,y){const eb={x,y,r:p.range,t:FUSE},D2=danger(eb);let kill
     if(n===0)kill+=humanW(q);else if(n<5)sq+=(5-n)*humanW(q)}
   return{kill,sq,D2,eb}}
 function aiDecide(p,I){
-  const strict=G.rule!=='classic'; // a hit costs a life (一擊出局) or a death on the board (隊友救援)
+  const strict=true; // being hit is costly: you can't free yourself without a 針筒
   const D=danger(),[sx,sy]=cellOf(p),s=sy*W+sx,{dist,par}=bfs(p,D);
   const firstStep=j=>{let c=j;while(par[c]>=0&&par[c]!==s)c=par[c];return c};
   const go=j=>{if(j===s){p.tx=sx;p.ty=sy;return}const c=firstStep(j);p.tx=c%W;p.ty=(c/W)|0};
@@ -405,7 +404,7 @@ function aiDecide(p,I){
   const mine=G.bombs.filter(b=>b.owner===p.id).length;
   if(D[s]!==Infinity){ // escape: nearest safe cell, preferring open ground over dead ends
     if(mine<p.max&&!bombAt(sx,sy)&&foesNear(sx,sy,p.range+3)){const ts=trapScore(p,sx,sy);
-      if(ts.kill>0||ts.sq>=4){const r2=bfs(p,ts.D2,ts.eb,null,0.6);if(safeCount(r2,ts.D2,strict?2:1)>=(strict?2:1)){I.bp++;p.aiT=0.03;return}}}
+      if((ts.kill>0||ts.sq>=4)&&mateSafe(p,ts.eb,ts.D2)){const r2=bfs(p,ts.D2,ts.eb,null,0.6);if(safeCount(r2,ts.D2,strict?2:1)>=(strict?2:1)){I.bp++;p.aiT=0.03;return}}}
     let best=-1,bd=99;for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const v=dist[j]-openN(j)*0.35;if(v<bd){bd=v;best=j}}
     if(best<0){let bv=D[s]-0.01;const st=1/speedOf(p);for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]-dist[j]*st>bv){bv=D[j]-dist[j]*st;best=j}}
     if(best>=0)go(best);else{p.tx=sx;p.ty=sy}return}
@@ -418,19 +417,20 @@ function aiDecide(p,I){
     if(want){const eb=ts?ts.eb:{x:sx,y:sy,r:p.range,t:FUSE},D2=ts?ts.D2:danger(eb),r2=bfs(p,D2,eb,null,strict?0.8:0.6);
       const n=safeCount(r2,D2,3)-(D2[s]===Infinity?1:0);
       let safe=n>=(strict?3:ts&&ts.kill>0?1:2);
+      if(safe)safe=mateSafe(p,eb,D2);
       if(safe&&strict)for(const q of G.ps){if(!q.alive||!foe(q,p)||q.trap>0||Math.abs(q.x-p.x)+Math.abs(q.y-p.y)>4.5||G.bombs.filter(b=>b.owner===q.id).length>=q.max)continue;
         const [qx,qy]=cellOf(q);if(qx===sx&&qy===sy)continue;const eq={x:qx,y:qy,r:q.range,t:FUSE},Dq=dangerMulti([eb,eq]);if(safeCount(bfsMulti(p,Dq,[eb,eq],0.5),Dq,1)<1){safe=false;break}}
       if(safe){I.bp++;p.tx=sx;p.ty=sy;p.aiT=0.05;return}}}
   // choose a goal
   const early=G.time>ROUND-60,C=[];
   for(let j=0;j<W*H;j++){if(dist[j]<0||D[j]!==Infinity)continue;const x=j%W,y=(j/W)|0;let sc=-dist[j]*0.9+Math.random()*0.15,bonus=0;
-    if(G.items[j]>=0){const t=G.items[j];sc+=12+(early?4:0)+(t===1&&p.range<5?3:0)+(t===0&&p.max<4?3:0)+(t===2&&p.spd<3?2:0)}
+    if(G.items[j]>=0){const t=G.items[j];sc+=12+(early?4:0)+(t===1&&p.range<5?3:0)+(t===0&&p.max<4?3:0)+(t===2&&p.spd<3?2:0)+(t===3?(p.inj?2:7):0)}
     if(openN(j)<=1&&foesNear(x,y,3.5))sc-=4;
     {let fd=99;for(const q of G.ps)if(q.alive&&foe(q,p))fd=Math.min(fd,(Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5))/humanW(q));if(fd<99)sc-=fd*(early?0.15:0.4)} // don't wait in dead ends next to a foe
     if(!bombAt(x,y)&&mine<p.max){const h=hitsFrom(x,y,p.range,p);bonus=h.soft*2+h.foe*5;
       for(const q of G.ps)if(q.alive&&foe(q,p)&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<2.5)bonus+=2.5*humanW(q)}
     C.push({j,sc:sc+bonus,bonus,x,y})}
-  if(G.rule!=='save'&&G.time<SHRINK+15)for(const c of C)c.sc-=(Math.abs(c.x-7)+Math.abs(c.y-6))*(G.time<SHRINK?1.2:0.7); // walls fall from the edge inward
+  if(G.time<SHRINK+15)for(const c of C)c.sc-=(Math.abs(c.x-7)+Math.abs(c.y-6))*(G.time<SHRINK?1.2:0.7); // walls fall from the edge inward
   C.sort((a,b)=>b.sc-a.sc);
   // could a nearby foe trap me there by dropping a balloon right now?
   const th=G.ps.filter(q=>q.alive&&foe(q,p)&&q.trap<=0&&G.bombs.filter(b=>b.owner===q.id).length<q.max&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)<7).map(q=>{const [qx,qy]=cellOf(q),eb={x:qx,y:qy,r:q.range,t:FUSE};return{eb,D:danger(eb)}});
@@ -442,14 +442,13 @@ function aiDecide(p,I){
   C.sort((a,b)=>b.sc-a.sc);
   let best=-1,bs=-1e9,checks=0;
   for(const c of C){if(c.bonus>0){if(checks>=8||!(()=>{checks++;const eb={x:c.x,y:c.y,r:p.range,t:FUSE},D2=danger(eb),r2=bfs(p,D2,eb,[c.x,c.y],0.6);
-        return safeCount(r2,D2,4)-(D2[c.j]===Infinity?1:0)>=(strict?3:2)})()){c.sc-=c.bonus;if(c.sc>bs){bs=c.sc;best=c.j}continue}}
+        return mateSafe(p,eb,D2)&&safeCount(r2,D2,4)-(D2[c.j]===Infinity?1:0)>=(strict?3:2)})()){c.sc-=c.bonus;if(c.sc>bs){bs=c.sc;best=c.j}continue}}
     if(c.sc>bs){bs=c.sc;best=c.j}if(c.bonus>0)break}
   if(best>=0&&bs>-6&&best!==s)go(best);
   else{ // hunt: walk toward the nearest foe (real people count as nearer)
     let tgt=null,td=1e9;for(const q of G.ps)if(q.alive&&foe(q,p)){const d=(Math.abs(q.x-p.x)+Math.abs(q.y-p.y))/humanW(q);if(d<td){td=d;tgt=q}}
     const H2=[];if(tgt)for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const x=j%W,y=(j/W)|0;let d=Math.abs(x+.5-tgt.x)+Math.abs(y+.5-tgt.y)+dist[j]*0.15;
-      if(G.rule==='ko'&&Math.abs(x+.5-tgt.x)+Math.abs(y+.5-tgt.y)<1.6)d+=3;
-      if(G.rule!=='save'&&G.time<SHRINK+15)d+=(Math.abs(x-7)+Math.abs(y-6))*0.6;H2.push({j,x,y,d})}
+      if(G.time<SHRINK+15)d+=(Math.abs(x-7)+Math.abs(y-6))*0.6;H2.push({j,x,y,d})}
     H2.sort((a,b)=>a.d-b.d);
     for(const c of H2.slice(0,12))for(const t of th){if(t.D[c.j]===Infinity)continue;const n=safeCount(bfs(p,t.D,t.eb,[c.x,c.y],0.4),t.D,3);if(n===0)c.d+=100;else if(n===1)c.d+=4}
     H2.sort((a,b)=>a.d-b.d);
@@ -489,7 +488,9 @@ const PAL=[
 const HEART_D='M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z';
 const balloonSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path d="M32 58 q-3 8 2 13 q4 4 -1 9" fill="none" stroke="#b07a5a" stroke-width="2.4" stroke-linecap="round"/><path d="M28 61 L36 61 L32 55Z" fill="${st}"/><path d="${HEART_D}" fill="${f}" stroke="${st}" stroke-width="2.5"/><ellipse cx="18" cy="18" rx="6" ry="9" transform="rotate(35 18 18)" fill="#fff" opacity=".55"/><circle cx="26" cy="11" r="2.4" fill="#fff" opacity=".7"/></svg>`;
 const heartSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="${HEART_D}" fill="${f}" stroke="${st}" stroke-width="3"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".6"/></svg>`;
+const SYRINGE_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g transform="rotate(45 32 32)"><rect x="28" y="2" width="8" height="9" rx="2" fill="#ff6fa0" stroke="#c93d6e" stroke-width="2"/><rect x="20" y="10" width="24" height="5" rx="2.5" fill="#ff6fa0" stroke="#c93d6e" stroke-width="2"/><rect x="24" y="15" width="16" height="30" rx="3" fill="#fff" stroke="#6c8db3" stroke-width="2.4"/><rect x="26.5" y="27" width="11" height="16" rx="1.5" fill="#7fd0ff"/><path d="M25 21h5M25 27h5M25 33h5M25 39h5" stroke="#6c8db3" stroke-width="1.6"/><rect x="29" y="45" width="6" height="5" fill="#d6e2ee" stroke="#6c8db3" stroke-width="1.8"/><path d="M32 50 L32 62" stroke="#8a9bb0" stroke-width="2.4" stroke-linecap="round"/></g></svg>`;
 const ICON_SVG={
+  syringe:SYRINGE_SVG,
   balloon:balloonSvg('#ff4f86','#d82a62'),
   heart:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffd232"/><stop offset="1" stop-color="#d99200"/></linearGradient></defs><path d="${HEART_D}" fill="url(#gd)" stroke="#a86a00" stroke-width="3"/><path d="M32 50 C18 40 11 32 11 22 C11 15 16 10 21 10" fill="none" stroke="#fff" stroke-width="2" opacity=".35" stroke-linecap="round"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".75"/><path d="M50 6 L52 13 L59 15 L52 17 L50 24 L48 17 L41 15 L48 13Z" fill="#fff" stroke="#e0a400" stroke-width="1"/></svg>`,
   shoe:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M22 32 C17 21 10 16 3 17 C4 20 5 22 8 23 C4 24 4 28 7 29 C4 31 6 35 10 35 C11 38 17 39 22 36Z" fill="#fff" stroke="#8aa6c8" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 27 C15 24 11 23 8 23 M20 31 C16 29 12 29 9 30" fill="none" stroke="#8aa6c8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 47 C17 38 18 28 21 22 L33 21 C35 27 38 30 45 32 C54 34 61 38 61 46Z" fill="#ea3349" stroke="#a5172b" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 24 C26 23 30 23 33 22" fill="none" stroke="#a5172b" stroke-width="2"/><path d="M34 27 L38 24 M37 30 L41 27 M40 32 L44 29" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M48 34 C53 35 58 39 60 44" fill="none" stroke="#ff8a98" stroke-width="2.4" stroke-linecap="round"/><path d="M16 46 L61 46 C63 46 63 52 60 52 L18 52 C15 52 14 46 16 46Z" fill="#fff" stroke="#a5172b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="25" cy="31" rx="2.4" ry="4" fill="#fff" opacity=".45"/></svg>`};
@@ -497,7 +498,7 @@ PAL.forEach((c,k)=>{ICON_SVG['balloon'+k]=balloonSvg(c.f,c.s);ICON_SVG['heart'+k
 const iconUrl=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON_SVG[k]);
 const ICON_IMG={};for(const k in ICON_SVG){const i=new Image();i.src=iconUrl(k);ICON_IMG[k]=i}
 const ic=(k,sz=14)=>`<img src="${iconUrl(k)}" alt="" style="width:${sz}px;height:${sz}px;vertical-align:-2px">`;
-const ITEM_KEYS=['balloon','heart','shoe'];
+const ITEM_KEYS=['balloon','heart','shoe','syringe'];
 const COL_NAME=['黃色','綠色','粉紅色','藍色'];
 const colOf=slot=>G.col[slot]|0,palOf=slot=>PAL[colOf(slot)];
 
@@ -540,7 +541,7 @@ function draw(now,dt){
       cx.fillStyle='rgba(255,255,255,.8)';cx.beginPath();cx.ellipse(X-r*.4,Y-T*.1-r*.45,r*.18,r*.1,-.6,0,7);cx.fill();
       cx.strokeStyle='#e5484d';cx.lineWidth=T*.08;cx.beginPath();cx.arc(X,Y-T*.1,r+T*.08,-Math.PI/2,-Math.PI/2+k*Math.PI*2);cx.stroke();
       if(mySlots.includes(p.id)){cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.1;
-        const txt=G.rule==='save'?'等隊友來救！':MODE==='local2'?`連按${p.id===0?'空白鍵':'Enter'}逃出 ${p.mash}/${MASH}`:isTouch?`快連點畫面逃出 ${p.mash}/${MASH}`:`連按空白鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15,hw=cx.measureText(txt).width/2+T*.15,tx=Math.max(camX+hw,Math.min(camX+CW-hw,X)); // keep it on screen
+        const txt=p.inj>0?(MODE==='local2'?`按${p.id===0?'空白鍵':'Enter'}用針筒自救`:isTouch?'點紅色按鈕用針筒自救':'按空白鍵用針筒自救'):G.teams?'等隊友來救！':'被包住了！',tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15,hw=cx.measureText(txt).width/2+T*.15,tx=Math.max(camX+hw,Math.min(camX+CW-hw,X)); // keep it on screen
         cx.strokeText(txt,tx,tyy);cx.fillText(txt,tx,tyy)}}
     if(mySlots.includes(p.id)&&p.alive){const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'你';
       const pul=1+Math.sin(now/180)*0.12;cx.strokeStyle='#fff';cx.lineWidth=T*.08;cx.beginPath();cx.ellipse(X,Y+T*.38,T*.46*pul,T*.16*pul,0,0,7);cx.stroke();
@@ -555,7 +556,7 @@ function draw(now,dt){
   for(const b of G.bombs)if(G.ps.some(p=>p.alive&&Math.floor(p.x)===b.x&&Math.floor(p.y)===b.y)){const X=b.x*T+T/2,Y=b.y*T+T*.62,r=T*.24;cx.globalAlpha=.85;
     balloon(b,X,Y,.6,.85);cx.globalAlpha=1}
   cx.setTransform(DPR,0,0,DPR,0,0);const MX=CW/2,MY=CHt/2;
-  if(G.phase==='play'&&G.rule!=='save'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
+  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
     const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
   if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,CW,CHt);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
     cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY);
@@ -571,12 +572,12 @@ function draw(now,dt){
 /* ---------- HUD ---------- */
 let hudKey='';
 function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
-  const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
+  const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     // 2 vs 2: 粉紅隊 on the left, 藍隊 on the right
     const L=G.teams?G.ps.filter(p=>p.team===0):[G.ps[0],G.ps[2]],Rt=G.teams?G.ps.filter(p=>p.team===1).reverse():[G.ps[3],G.ps[1]];
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):G.teams?(MODE==='local2'?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${G.rule==='save'?`死亡 ${p.deaths} 次`:`${ic('balloon'+colOf(p.id),11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}`}</i></div></div>`};
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon'+colOf(p.id),11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -678,18 +679,12 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   $('m3').onclick=netMenu;
 }
 function modeScreen(cb){
-  show(`<h2>選擇模式</h2><div class="btns" style="flex-direction:column;align-items:stretch;max-width:300px;margin:14px auto 0">
+  show(`<h2>選擇模式</h2><p style="margin:4px 0 0">${RULE_TEXT}</p><div class="btns" style="flex-direction:column;align-items:stretch;max-width:300px;margin:14px auto 0">
   <button class="b" id="ffa">各自對戰<small style="display:block;font-size:13px">4 個人各打各的，留到最後的人贏</small></button>
-  <button class="b blue" id="tvt">2 對 2<small style="display:block;font-size:13px">粉紅隊對藍隊，隊友炸不到你，還能救隊友</small></button>
+  <button class="b blue" id="tvt">2 對 2<small style="display:block;font-size:13px">粉紅隊對藍隊，被包住時隊友碰一下就能救你</small></button>
   <button class="b alt" id="back">返回</button></div>`);
-  $('ffa').onclick=()=>{teamMode=false;ruleScreen(false,cb)};$('tvt').onclick=()=>{teamMode=true;ruleScreen(true,cb)};$('back').onclick=menu}
-const RULE_DESC={classic:'被包住時連按可以自己逃出來',ko:'被炸到就直接出局',save:'一局 1 分半；被包住不能自己逃，隊友救到就復活（不限次數）；時間到死亡次數少的那隊贏'};
-const rulesFor=t=>t?['classic','ko','save']:['classic','ko'];
-function ruleScreen(team,cb){
-  show(`<h2>${team?'2 對 2':'各自對戰'}：選規則</h2><div class="btns" style="flex-direction:column;align-items:stretch;max-width:320px;margin:14px auto 0">
-  ${rulesFor(team).map((r,i)=>`<button class="b ${['','green','blue'][i]}" data-r="${r}">${RULE_NAME[r]}<small style="display:block;font-size:13px">${r==='classic'&&team?'被包住時連按可以逃出來，隊友碰一下也能救你':RULE_DESC[r]}</small></button>`).join('')}
-  <button class="b alt" id="back">返回</button></div>`);
-  ov.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ruleMode=b.dataset.r;mapScreen(()=>cb(team),()=>ruleScreen(team,cb))});$('back').onclick=()=>modeScreen(cb)}
+  $('ffa').onclick=()=>{teamMode=false;mapScreen(()=>cb(false),()=>modeScreen(cb))};$('tvt').onclick=()=>{teamMode=true;mapScreen(()=>cb(true),()=>modeScreen(cb))};$('back').onclick=menu}
+const RULE_TEXT='氣球不分敵我都會炸到；被包住只能等隊友救，或吃到針筒自救一次';
 const mapLabel=i=>i<0?'隨機':LEVELS[i].name;
 // level picker: 隨機 or a specific level
 function mapScreen(done,back){let sel=mapPick;
@@ -726,10 +721,8 @@ function arrange(humans){ // humans: chosen characters for slots 0..n-1; fill re
 function startLocal(humans){$('keys').textContent=MODE==='local2'?'1P：WASD 移動、空白鍵放氣球 · 2P：方向鍵移動、Enter 放氣球':'方向鍵 / WASD 移動 · 空白鍵 放氣球';arrange(humans);humanSlots=humans.length;G=newGame();held[0]=[];held[1]=[];inp.forEach(i=>{i.dx=i.dy=0});hideOv();resize();$('quit').style.display='block';hudKey=''}
 function showResult(){if(!G)return;
   const w=G.winner;let c=w>=0?CH[G.ps[w].ch]:null,title='平手！',big=c?imgTag(c):'',tie='';
-  if(G.teams&&G.rule==='save'&&G.wteam<0){const d=teamDeaths();tie=`<div class="st">死亡次數 粉紅隊 ${d[0]} 次、藍隊 ${d[1]} 次</div>`}
   if(c){title=mySlots.includes(w)?(MODE==='local2'?`${w===0?'1P':'2P'} ${c.name} 贏了！`:'你贏了！🎉'):`${c.name} 贏了！`}
   if(G.teams&&G.wteam>=0){const win=G.ps.filter(p=>p.team===G.wteam),mine=mySlots.filter(m=>G.ps[m]&&G.ps[m].team===G.wteam);c=CH[win[0].ch];big=win.map(p=>imgTag(CH[p.ch])).join('');
-    if(G.rule==='save'&&G.ps.filter(p=>p.alive&&p.team!==G.wteam).length){const d=teamDeaths();tie=`<div class="st">時間到！死亡次數 粉紅隊 ${d[0]} 次、藍隊 ${d[1]} 次</div>`}
     title=MODE!=='local2'&&mine.length?'你們這隊贏了！🎉':MODE==='local2'&&mine.length===1?`${mine[0]===0?'1P':'2P'}的${TEAM_NAME[G.wteam]}贏了！`:mine.length?'你們這隊贏了！🎉':`${TEAM_NAME[G.wteam]}贏了！`}
   const tal=`<div class="tally">${CH.map((c,i)=>`<span>${c.name} ${tally[i]} 勝</span>`).join('')}</div>`;
   if(MODE==='host')sendState(true);
@@ -744,7 +737,7 @@ $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？
 /* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
 const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,lastSend=0,netTimer=0;
 let guests=[];                         // host side: [{c,ch,slot,tm}] in join order
-let lobbyMp=-1,lobbyRu='classic',hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
+let lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
 let lobbyChars=[],picking=false,pendCh=-1,myCh=-1; // guest side
 const KEYS1='方向鍵 / WASD 移動 · 空白鍵 放氣球';
 function stopNet(){try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
@@ -758,7 +751,7 @@ function netMenu(){
 const takenChars=()=>[hostCh,...guests.filter(g=>g.ch>=0).map(g=>g.ch)];
 function bcast(o){guests.forEach(g=>{if(g.c.open)try{g.c.send(o)}catch(e){}})}
 const inLobby=()=>MODE==='host'&&(!G||G.phase==='end');
-function createRoom(tries){stopNet();MODE='host';mySlots=[0];teamMode=false;ruleMode='classic';hostTeam=0;code=String(1000+Math.floor(Math.random()*9000));
+function createRoom(tries){stopNet();MODE='host';mySlots=[0];teamMode=false;hostTeam=0;code=String(1000+Math.floor(Math.random()*9000));
   show(`<h2>建立房間中…</h2><div class="st">請稍等</div>`);
   peer=new Peer(PFX+code);
   peer.on('open',()=>lobbyHost());
@@ -783,23 +776,21 @@ function seatsHtml(seats,md){
   const fill=md?fillTeams(seats.map(s=>s.tm)).slice(seats.length):[];
   for(let k=seats.length;k<4;k++){const t=fill[k-seats.length];h+=`<div class="seat empty"${md?` style="background:${PAL[TEAM_COL[t]].i}"`:''}>${md?`<span class="tb" style="background:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</span>`:''}<span class="q">？</span><small>空位<br>電腦補上</small></div>`}
   return `<div class="seats">${h}</div>`}
-const modeBtns=(md,host,ru)=>`<div class="seg">${host?`<button class="sg${md?'':' on'}" id="mf">各自對戰</button><button class="sg${md?' on':''}" id="mt">2 對 2</button>`:`<span class="sg on">${md?'2 對 2':'各自對戰'}</span>`}</div>
-  <div class="seg">${host?rulesFor(md).map(r=>`<button class="sg rbtn${ru===r?' on':''}" data-r="${r}" style="--tc:#5fae54">${RULE_NAME[r]}</button>`).join(''):`<span class="sg on" style="--tc:#5fae54">${RULE_NAME[ru]||'經典'}</span>`}</div>
+const modeBtns=(md,host)=>`<div class="seg">${host?`<button class="sg${md?'':' on'}" id="mf">各自對戰</button><button class="sg${md?' on':''}" id="mt">2 對 2</button>`:`<span class="sg on">${md?'2 對 2':'各自對戰'}</span>`}</div>
   <div class="seg">地圖：${host?`<button class="sg on" id="mapb" style="--tc:#4a9fd8">${mapLabel(mapPick)} ›</button>`:`<span class="sg on" style="--tc:#4a9fd8">${mapLabel(lobbyMp)}</span>`}</div>
-  <div class="st" style="margin:0 0 4px">${md&&ru==='classic'?'被包住時連按可以逃出來，隊友碰一下也能救你':RULE_DESC[ru]||''}</div>`;
+  <div class="st" style="margin:0 0 4px">${RULE_TEXT}</div>`;
 const teamBtns=my=>`<div class="seg">我要加入：${[0,1].map(t=>`<button class="sg tbtn${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
-function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,ru:ruleMode,mp:mapPick,seats,my:g.tm})}catch(e){}})}
+function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,mp:mapPick,seats,my:g.tm})}catch(e){}})}
 function lobbyHost(){
   const seats=seatList(),ready=guests.filter(g=>g.ch>=0).length,waiting=guests.length-ready;
   const over=teamMode&&(teamCount(0)>2||teamCount(1)>2);
   show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「連線對戰 → 加入房間」，輸入這 4 個數字。最多 3 位朋友。</p>
-  ${modeBtns(teamMode,true,ruleMode)}${teamMode?teamBtns(hostTeam):''}
+  ${modeBtns(teamMode,true)}${teamMode?teamBtns(hostTeam):''}
   ${seatsHtml(seats,teamMode)}
   <div class="st">${!guests.length?'等朋友加入…':waiting?'有朋友還在選角色…':over?'<span style="color:#e5484d">每一隊最多 2 個人，請有人換隊</span>':`${ready+1} 個人準備好了${ready<3?'，空位由電腦補上':'，滿 4 人！'}`}</div>
   <div class="btns"><button class="b" id="go" ${ready&&!waiting&&!over?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
   $('go').onclick=hostStart;$('bm').onclick=menu;
-  $('mf').onclick=()=>{teamMode=false;if(ruleMode==='save')ruleMode='classic';lobbyHost()};$('mt').onclick=()=>{teamMode=true;lobbyHost()};
-  ov.querySelectorAll('.rbtn').forEach(b=>b.onclick=()=>{ruleMode=b.dataset.r;lobbyHost()});
+  $('mf').onclick=()=>{teamMode=false;lobbyHost()};$('mt').onclick=()=>{teamMode=true;lobbyHost()};
   $('mapb').onclick=()=>mapScreen(lobbyHost,lobbyHost);
   ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t!==hostTeam){hostTeam=t;lobbyHost()}});
   lobbyInfo()}
@@ -818,7 +809,7 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lob
   G=newGame();ready.forEach(g=>G.ps[g.slot].net=true);inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
   const s={t:'st',lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
-    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths]),
+    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj]),
     b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2),b.owner]),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
   for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2),G.fown[j]]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
@@ -843,24 +834,24 @@ function guestMsg(t,p){stopNet();MODE='solo';show(`<h2>${t}</h2><p>${p}</p><div 
 function guestPick(){picking=true;pickScreen(1,lobbyChars,ch=>{picking=false;pendCh=ch;try{conn.send({t:'pick',ch})}catch(e){}show(`<h2>確認中…</h2>`)},'選你的角色')}
 function guestWait(){if(G&&G.phase==='end'){G=null;hud();$('quit').style.display='none'}
   const seats=lobbySeats.length?lobbySeats.map((x,i)=>({...x,lab:i===0?'房主':x.ch===myCh?'你':'朋友'})):lobbyChars.map(c=>({ch:c,tm:0,lab:''}));
-  show(`<h2>等房主開始…</h2>${modeBtns(lobbyMd,false,lobbyRu)}${lobbyMd?teamBtns(myTeam):''}${seatsHtml(seats,lobbyMd)}<div class="st">房主會選模式，按「開始」後就開打</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);
+  show(`<h2>等房主開始…</h2>${modeBtns(lobbyMd,false)}${lobbyMd?teamBtns(myTeam):''}${seatsHtml(seats,lobbyMd)}<div class="st">房主會選模式，按「開始」後就開打</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);
   $('bm').onclick=menu;ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{try{conn.send({t:'team',tm:+b.dataset.t})}catch(e){}})}
 function onGuestData(d){if(!d||typeof d!=='object')return;
   if(d.t==='full')return guestMsg('房間已經滿了','這個房間已經有 4 個人了。');
   if(d.t==='busy')return guestMsg('他們正在玩','請等這一局結束，再加入一次。');
   if(d.t==='hello'||d.t==='taken'){lobbyChars=d.taken;guestPick();return}
   if(d.t==='ok'){myCh=d.ch;lobbyChars=lobbyChars.includes(d.ch)?lobbyChars:[...lobbyChars,d.ch];if(!G)guestWait();return}
-  if(d.t==='lobby'){lobbyChars=d.taken;lobbyMd=d.md|0;lobbyRu=d.ru||'classic';lobbyMp=d.mp??-1;lobbySeats=d.seats||[];myTeam=d.my|0;if(picking)guestPick();else if(myCh>=0&&(!G||G.phase==='end'))guestWait();return}
+  if(d.t==='lobby'){lobbyChars=d.taken;lobbyMd=d.md|0;lobbyMp=d.mp??-1;lobbySeats=d.seats||[];myTeam=d.my|0;if(picking)guestPick();else if(myCh>=0&&(!G||G.phase==='end'))guestWait();return}
   if(d.t==='st'){if(typeof d.me!=='number'||d.me<0)return;
     const fresh=!G||G.phase==='end'&&d.ph!=='end';
-    if(fresh){mySlots=[d.me];slotChars=d.sc;teamMode=!!d.md;ruleMode=d.ru||'classic';if(d.ts)slotTeams=d.ts;humanSlots=4;G=newGame(d.lv|0);G.bombs=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';inp[d.me].bp=0;inp[d.me].dx=inp[d.me].dy=0;held[0]=[];
+    if(fresh){mySlots=[d.me];slotChars=d.sc;teamMode=!!d.md;if(d.ts)slotTeams=d.ts;humanSlots=4;G=newGame(d.lv|0);G.bombs=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';inp[d.me].bp=0;inp[d.me].dx=inp[d.me].dy=0;held[0]=[];
       G.ps.forEach((p,i)=>{p.x=d.p[i][0];p.y=d.p[i][1]})}
     if(d.ai)G.ps.forEach((p,i)=>{if(p.ai!==!!d.ai[i]){p.ai=!!d.ai[i];hudKey=''}});
     if(d.m)for(let j=0;j<W*H;j++)G.map[j]=+d.m[j];
     const prevPh=G.phase,wasB=G.bombs.length;
     if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
-      if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0});
+      if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0});
     if(d.b.length>wasB)sfx('gput');
     const oldB=G.bombs,meP=G.ps[d.me],nowB=performance.now();
     G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);return {x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass}});
@@ -893,8 +884,9 @@ function pageBg(){const lv=G?G.lv:-1;if(lv===bgLv)return;bgLv=lv;const L=LEVELS[
   $('keys').style.color=dark?'#e8e4ff':''}
 // while you're stuck in a bubble the balloon button turns into a pulsing "連按！" button
 let mashOn=false;
-const myTrapped=()=>!!(G&&G.rule!=='save'&&MODE!=='local2'&&G.phase==='play'&&G.ps[mySlots[0]]&&G.ps[mySlots[0]].alive&&G.ps[mySlots[0]].trap>0);
-function mashUi(){const on=myTrapped();if(on===mashOn)return;mashOn=on;bb.classList.toggle('mash',on)} // same heart, but red and pulsing
+const myTrapped=()=>{const p=G&&G.ps[mySlots[0]];return !!(p&&MODE!=='local2'&&G.phase==='play'&&p.alive&&p.trap>0&&p.inj>0)};
+const BB_HEART=bb.innerHTML,BB_SYR=SYRINGE_SVG.replace('<svg ','<svg width="62" height="62" style="display:block;margin:2px auto 0" ');
+function mashUi(){const on=myTrapped();if(on===mashOn)return;mashOn=on;bb.classList.toggle('mash',on);bb.innerHTML=on?BB_SYR:BB_HEART} // red, pulsing, with a syringe
 // tapping anywhere on the map also counts while you're stuck
 $('stage').addEventListener('pointerdown',e=>{if(myTrapped()){e.preventDefault();press(0)}});
 resize();menu();requestAnimationFrame(frame);
