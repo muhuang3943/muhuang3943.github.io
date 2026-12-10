@@ -90,6 +90,7 @@ body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom
 .pk small{display:block;font-size:11px;color:#9a8678}
 .code{font-size:44px;letter-spacing:8px;margin:6px 0;color:var(--org)}
 .inp{font-size:32px;width:170px;text-align:center;letter-spacing:8px;border-radius:14px;border:2px solid #e0cdb5;padding:6px;background:#fff}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 4px}.seat{background:#fff;border-radius:12px;padding:6px 2px;box-shadow:0 2px 0 rgba(0,0,0,.1)}.seat img{width:52px;height:52px;object-fit:contain}.seat .q{display:grid;place-items:center;width:52px;height:52px;margin:0 auto;font-size:26px;color:#c9b6a6}.seat small{display:block;font-size:11px;line-height:1.3;color:#7a6658}.seat.empty{opacity:.6}
 .st{font-size:14px;color:#7a6658;margin-top:8px}
 .big img{width:110px;height:110px;object-fit:contain}
 .big img.head{border-radius:50%}
@@ -409,7 +410,7 @@ addEventListener('keydown',e=>{if(e.repeat){if(KEYS[e.code]||e.code==='Space')e.
   if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Slash'||e.code==='Numpad0'){if(G&&MODE==='local2'){e.preventDefault();press(1)}else if(G&&G.phase==='play'){e.preventDefault();press(0)}}});
 addEventListener('keyup',e=>{const k=KEYS[e.code];if(!k)return;const s=kslot(k[0]),v=k[1]+','+k[2];held[s]=held[s].filter(x=>x!==v);syncKeys(s)});
 function syncKeys(s){const v=held[s][held[s].length-1];const [dx,dy]=v?v.split(',').map(Number):[0,0];setDir(s,dx,dy)}
-function slotOfLocal(s){return MODE==='guest'?1:s}
+function slotOfLocal(s){return MODE==='guest'?mySlots[0]:s}
 function setDir(s,dx,dy){const i=inp[slotOfLocal(s)];i.dx=dx;i.dy=dy;if(MODE==='guest')sendInput()}
 function press(s){if(!G||G.phase==='end')return;inp[slotOfLocal(s)].bp++;if(MODE==='guest')sendInput()}
 // touch pad
@@ -449,7 +450,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none
   <li>留到最後的人獲勝！</li></ul>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
   <button class="b" id="m1">一個人玩（對電腦）</button>
-  <button class="b blue" id="m3">兩支手機連線對戰</button>
+  <button class="b blue" id="m3">連線對戰（2～4 人）</button>
   ${isTouch?'':'<button class="b green" id="m2">同一台電腦兩人玩</button>'}</div>
   ${standalone?'':'<button class="b alt" id="inst" style="margin-top:12px">📲 把遊戲裝到手機主畫面</button>'}
 `);
@@ -495,48 +496,72 @@ function showResult(){if(!G)return;
 }
 $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？'))menu()});
 
-/* ---------- phone-to-phone (PeerJS) ---------- */
-const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,guestCh=-1,lastSend=0,netTimer=0;
-function stopNet(){try{if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;clearTimeout(netTimer)}
+/* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
+const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,lastSend=0,netTimer=0;
+let guests=[];                         // host side: [{c,ch,slot}] in join order
+let lobbyChars=[],picking=false,pendCh=-1,myCh=-1; // guest side
+const KEYS1='方向鍵 / WASD 移動 · 空白鍵 放氣球';
+function stopNet(){try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
 function netMenu(){
   if(typeof window.Peer!=='function'){show(`<h2>連線功能載入失敗</h2><p>請確認網路正常後重新整理頁面。</p><div class="btns"><button class="b alt" id="bm">返回</button></div>`);$('bm').onclick=menu;return}
-  show(`<h2>兩支手機連線對戰</h2><p>一個人建立房間，另一個人輸入房間號加入。<br>另外兩個角色由電腦控制。</p>
+  show(`<h2>連線對戰（2～4 人）</h2><p>一個人建立房間，朋友用手機或電腦輸入房間號加入，最多 4 個人一起玩。<br>人不到 4 個時，空位由電腦補上。</p>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:260px;margin:14px auto 0"><button class="b" id="mk">建立房間</button><button class="b blue" id="jn">加入房間</button><button class="b alt" id="bm">返回</button></div>`);
   $('mk').onclick=()=>{MODE='host';pickScreen(0,[],ch=>{hostCh=ch;createRoom(0)},'選你的角色')};
   $('jn').onclick=joinScreen;$('bm').onclick=menu;
 }
-function createRoom(tries){stopNet();MODE='host';mySlots=[0];guestCh=-1;code=String(1000+Math.floor(Math.random()*9000));
+const takenChars=()=>[hostCh,...guests.filter(g=>g.ch>=0).map(g=>g.ch)];
+function bcast(o){guests.forEach(g=>{if(g.c.open)try{g.c.send(o)}catch(e){}})}
+const inLobby=()=>MODE==='host'&&(!G||G.phase==='end');
+function lobbyInfo(){bcast({t:'lobby',taken:takenChars()})}
+function createRoom(tries){stopNet();MODE='host';mySlots=[0];code=String(1000+Math.floor(Math.random()*9000));
   show(`<h2>建立房間中…</h2><div class="st">請稍等</div>`);
   peer=new Peer(PFX+code);
   peer.on('open',()=>lobbyHost());
-  peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return}conn=c;
-    c.on('open',()=>{c.send({t:'hello',hostCh})});c.on('data',onHostData);c.on('close',()=>{if(conn===c){conn=null;if(G){G=null;hud()}show(`<h2>朋友離開了</h2><div class="btns"><button class="b" id="re">重新等待</button><button class="b alt" id="bm">回主選單</button></div>`);$('re').onclick=()=>{guestCh=-1;lobbyHost()};$('bm').onclick=menu}})});
-  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&!conn)netFail(e)});
+  peer.on('connection',c=>{
+    c.on('open',()=>{
+      if(MODE!=='host'){c.close();return}
+      if(guests.length>=3){try{c.send({t:'full'})}catch(e){}setTimeout(()=>c.close(),400);return}
+      if(G&&G.phase!=='end'){try{c.send({t:'busy'})}catch(e){}setTimeout(()=>c.close(),400);return}
+      guests.push({c,ch:-1,slot:-1});c.send({t:'hello',taken:takenChars()});if(inLobby())lobbyHost()});
+    c.on('data',d=>onHostData(c,d));c.on('close',()=>guestLeft(c))});
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&!guests.length&&!G)netFail(e)});
 }
-function lobbyHost(){const c=CH[hostCh],g=guestCh>=0?CH[guestCh]:null;
-  show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「兩支手機連線對戰 → 加入房間」，輸入這 4 個數字。</p>
-  <div class="team">${imgTag(c)}${g?imgTag(g):'<span style="align-self:center;color:#9a8678">等朋友加入…</span>'}</div>
-  <div class="st">${g?`朋友選了 ${g.name}`:conn?'朋友已連上，正在選角色…':'等待中…'}</div>
-  <div class="btns"><button class="b" id="go" ${g?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
+function guestLeft(c){const g=guests.find(x=>x.c===c);if(!g)return;guests=guests.filter(x=>x!==g);
+  if(G&&G.phase!=='end'&&g.slot>=0){const p=G.ps[g.slot];p.ai=true;p.tx=-1;p.aiT=0;hudKey=''} // a computer takes over
+  else if(inLobby()&&!ov.classList.contains('hide')&&$('go'))lobbyHost();
+  lobbyInfo()}
+function lobbyHost(){
+  const seats=[{ch:hostCh,lab:'你（房主）'},...guests.map((g,i)=>({ch:g.ch,lab:'朋友 '+(i+1)}))];
+  const ready=guests.filter(g=>g.ch>=0).length,waiting=guests.length-ready;
+  let h=seats.map(s=>`<div class="seat">${s.ch>=0?imgTag(CH[s.ch]):'<span class="q">…</span>'}<small>${s.lab}<br>${s.ch>=0?CH[s.ch].name:'選角色中'}</small></div>`).join('');
+  for(let k=seats.length;k<4;k++)h+=`<div class="seat empty"><span class="q">？</span><small>空位<br>電腦補上</small></div>`;
+  show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「連線對戰 → 加入房間」，輸入這 4 個數字。最多 3 位朋友。</p>
+  <div class="seats">${h}</div>
+  <div class="st">${!guests.length?'等朋友加入…':waiting?'有朋友還在選角色…':`${ready+1} 個人準備好了${ready<3?'，空位由電腦補上':'，滿 4 人！'}`}</div>
+  <div class="btns"><button class="b" id="go" ${ready&&!waiting?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
   $('go').onclick=hostStart;$('bm').onclick=menu}
-function onHostData(d){if(!d||typeof d!=='object')return;
-  if(d.t==='pick'&&d.ch!==hostCh&&d.ch>=0&&d.ch<4){guestCh=d.ch;if(!G||G.phase==='end')lobbyHost()}
-  if(d.t==='in'&&G){const i=inp[1];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));if(typeof d.bp==='number')i.bp=d.bp}}
-function hostStart(){if(!conn||guestCh<0)return;slotChars=[hostCh,guestCh,...[0,1,2,3].filter(c=>c!==hostCh&&c!==guestCh)];humanSlots=2;mySlots=[0];
-  G=newGame();inp.forEach(i=>{i.dx=i.dy=0});inp[1].bp=0;G.ps[1].bpLast=0;held[0]=[];hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
-function sendState(force){if(!conn||!conn.open||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
-  const s={t:'st',sc:slotChars,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,
+function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x=>x.c===c);if(!g)return;
+  if(d.t==='pick'){const ch=d.ch|0;if(ch<0||ch>3)return;
+    if(takenChars().includes(ch)&&g.ch!==ch){try{c.send({t:'taken',taken:takenChars()})}catch(e){}return}
+    g.ch=ch;try{c.send({t:'ok',ch})}catch(e){}lobbyInfo();if(inLobby())lobbyHost();return}
+  if(d.t==='in'&&G&&g.slot>=0&&!G.ps[g.slot].ai){const i=inp[g.slot];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));if(typeof d.bp==='number')i.bp=d.bp}}
+function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lobbyHost();return}
+  guests.forEach(g=>g.slot=-1);ready.forEach((g,i)=>g.slot=i+1);
+  const hum=[hostCh,...ready.map(g=>g.ch)];slotChars=[...hum,...[0,1,2,3].filter(c=>!hum.includes(c))];humanSlots=hum.length;mySlots=[0];
+  G=newGame();inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
+function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
+  const s={t:'st',sc:slotChars,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
     p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2)]),
     b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2)]),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
   for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2)]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
-  try{conn.send(s)}catch(e){}}
+  guests.forEach(g=>{if(g.slot>=0&&g.c.open){s.me=g.slot;try{g.c.send(s)}catch(e){}}})}
 function joinScreen(){MODE='guest';
-  show(`<h2>加入房間</h2><p>輸入朋友手機上的 4 位數房間號</p><input class="inp" id="cd" inputmode="numeric" maxlength="4" autocomplete="off">
+  show(`<h2>加入房間</h2><p>輸入朋友畫面上的 4 位數房間號</p><input class="inp" id="cd" inputmode="numeric" maxlength="4" autocomplete="off">
   <div class="btns"><button class="b" id="ok">加入</button><button class="b alt" id="bm">返回</button></div><div class="st" id="msg"></div>`);
   const i=$('cd');setTimeout(()=>i.focus(),50);i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,4)};
   $('ok').onclick=()=>{if(i.value.length===4)joinRoom(i.value);else $('msg').textContent='請輸入 4 個數字'};$('bm').onclick=menu}
-function joinRoom(c){stopNet();MODE='guest';code=c;mySlots=[1];
+function joinRoom(c){stopNet();MODE='guest';code=c;mySlots=[1];myCh=-1;pendCh=-1;picking=false;
   show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}</div>`);
   peer=new Peer();let done=false;
   netTimer=setTimeout(()=>{if(!done)netFail({type:'peer-unavailable'})},12000);
@@ -547,13 +572,20 @@ function joinRoom(c){stopNet();MODE='guest';code=c;mySlots=[1];
 }
 function netFail(e){const nf=e&&e.type==='peer-unavailable';stopNet();
   show(`<h2>${nf?'找不到房間':'連線失敗'}</h2><p>${nf?'請確認房間號，並確認朋友已經建立房間、停在房間畫面。':'請確認網路正常，再試一次。'}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
-let gTarget=null;
+function guestMsg(t,p){stopNet();MODE='solo';show(`<h2>${t}</h2><p>${p}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
+function guestPick(){picking=true;pickScreen(1,lobbyChars,ch=>{picking=false;pendCh=ch;try{conn.send({t:'pick',ch})}catch(e){}show(`<h2>確認中…</h2>`)},'選你的角色')}
+function guestWait(){show(`<h2>等房主開始…</h2><div class="team">${lobbyChars.map(c=>imgTag(CH[c])).join('')}</div><div class="st">目前 ${lobbyChars.length} 個人選好角色${lobbyChars.length<4?'，空位由電腦補上':''}</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);$('bm').onclick=menu}
 function onGuestData(d){if(!d||typeof d!=='object')return;
-  if(d.t==='hello'){hostCh=d.hostCh;pickScreen(1,[hostCh],ch=>{guestCh=ch;conn.send({t:'pick',ch});show(`<h2>等房主開始…</h2><div class="team">${imgTag(CH[hostCh])}${imgTag(CH[ch])}</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);$('bm').onclick=menu},'選你的角色');return}
-  if(d.t==='st'){
+  if(d.t==='full')return guestMsg('房間已經滿了','這個房間已經有 4 個人了。');
+  if(d.t==='busy')return guestMsg('他們正在玩','請等這一局結束，再加入一次。');
+  if(d.t==='hello'||d.t==='taken'){lobbyChars=d.taken;guestPick();return}
+  if(d.t==='ok'){myCh=d.ch;lobbyChars=lobbyChars.includes(d.ch)?lobbyChars:[...lobbyChars,d.ch];if(!G)guestWait();return}
+  if(d.t==='lobby'){lobbyChars=d.taken;if(picking)guestPick();else if(myCh>=0&&!G)guestWait();return}
+  if(d.t==='st'){if(typeof d.me!=='number'||d.me<0)return;
     const fresh=!G||G.phase==='end'&&d.ph!=='end';
-    if(fresh){slotChars=d.sc;humanSlots=2;G=newGame();G.bombs=[];hideOv();resize();$('quit').style.display='block';hudKey='';inp[1].bp=0;held[0]=[];
+    if(fresh){mySlots=[d.me];slotChars=d.sc;humanSlots=4;G=newGame();G.bombs=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';inp[d.me].bp=0;inp[d.me].dx=inp[d.me].dy=0;held[0]=[];
       G.ps.forEach((p,i)=>{p.x=d.p[i][0];p.y=d.p[i][1]})}
+    if(d.ai)G.ps.forEach((p,i)=>{if(p.ai!==!!d.ai[i]){p.ai=!!d.ai[i];hudKey=''}});
     if(d.m)for(let j=0;j<W*H;j++)G.map[j]=+d.m[j];
     const prevPh=G.phase,wasB=G.bombs.length;
     G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
@@ -567,7 +599,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     if(prevPh!=='end'&&d.ph==='end')setTimeout(showResult,900);
   }}
 let lastIn=0;
-function sendInput(){if(!conn||!conn.open)return;const i=inp[1];try{conn.send({t:'in',dx:i.dx,dy:i.dy,bp:i.bp})}catch(e){}lastIn=performance.now()}
+function sendInput(){if(!conn||!conn.open)return;const i=inp[mySlots[0]];try{conn.send({t:'in',dx:i.dx,dy:i.dy,bp:i.bp})}catch(e){}lastIn=performance.now()}
 
 /* ---------- loop ---------- */
 let last=performance.now(),acc=0;
