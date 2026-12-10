@@ -398,7 +398,8 @@ function draw(now,dt){
       cx.fillStyle='rgba(255,255,255,.8)';cx.beginPath();cx.ellipse(X-r*.4,Y-T*.1-r*.45,r*.18,r*.1,-.6,0,7);cx.fill();
       cx.strokeStyle='#e5484d';cx.lineWidth=T*.08;cx.beginPath();cx.arc(X,Y-T*.1,r+T*.08,-Math.PI/2,-Math.PI/2+k*Math.PI*2);cx.stroke();
       if(mySlots.includes(p.id)){cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.1;
-        const txt=MODE==='local2'?`連按${p.id===0?'空白鍵':'Enter'}逃出 ${p.mash}/${MASH}`:isTouch?`快連點畫面逃出 ${p.mash}/${MASH}`:`連按空白鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15;cx.strokeText(txt,X,tyy);cx.fillText(txt,X,tyy)}}
+        const txt=MODE==='local2'?`連按${p.id===0?'空白鍵':'Enter'}逃出 ${p.mash}/${MASH}`:isTouch?`快連點畫面逃出 ${p.mash}/${MASH}`:`連按空白鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15,hw=cx.measureText(txt).width/2+T*.15,tx=Math.max(camX+hw,Math.min(camX+CW-hw,X)); // keep it on screen
+        cx.strokeText(txt,tx,tyy);cx.fillText(txt,tx,tyy)}}
     if(mySlots.includes(p.id)&&p.alive){const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'你';
       const pul=1+Math.sin(now/180)*0.12;cx.strokeStyle='#fff';cx.lineWidth=T*.08;cx.beginPath();cx.ellipse(X,Y+T*.38,T*.46*pul,T*.16*pul,0,0,7);cx.stroke();
       if(MODE!=='local2'){cx.globalAlpha=1;continue} // only two players on one screen need the 1P / 2P tag
