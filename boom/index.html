@@ -86,7 +86,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 .how{text-align:left;font-size:14px;margin:10px auto 0;max-width:330px;padding-left:20px;color:#5a4a40}
 .how li{margin:3px 0}
 .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.mp{border:3px solid transparent;background:#fff;border-radius:14px;padding:5px;font:inherit;color:inherit}.mp img{width:100%;display:block;border-radius:8px}.mp b{font-weight:400;font-size:14px;display:block;margin-top:2px}.mp.sel{border-color:var(--org);background:#fff1e3}.mp .rnd{display:grid;place-items:center;aspect-ratio:15/13;background:linear-gradient(135deg,#ffd3e2,#cfe8ff,#d8f5c8);border-radius:8px;font-size:32px;color:#fff}
-.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}.pk:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
 .pk{border:3px solid transparent;background:#fff;border-radius:16px;padding:8px 4px;cursor:pointer;font-size:16px;color:var(--ink)}
 .pk img{width:76px;height:76px;object-fit:contain;display:block;margin:0 auto 2px}
 .pk.head img{border-radius:50%}
@@ -123,7 +123,8 @@ const CH=[
   {name:'麻咪',img:'img/me.png',head:1,c:'#f5a623'},
   {name:'爸比',img:'img/husband.png',head:1,c:'#4caf74'},
   {name:'蘿蔔',img:'img/dog1.png',c:'#ff7fa8'},
-  {name:'蕃薯',img:'img/dog2.png',c:'#5f8fdc'}];
+  {name:'蕃薯',img:'img/dog2.png',c:'#5f8fdc'},
+  {name:'亞寶',img:'img/dog3.png',c:'#ef8a3c'}];
 const SHRINK=40,FALL_GAP=0.21;
 const SPIRAL=(()=>{const o=[];let x0=0,y0=0,x1=W-1,y1=H-1;while(x0<=x1&&y0<=y1&&o.length<W*H-15){for(let x=x0;x<=x1;x++)o.push(y0*W+x);for(let y=y0+1;y<=y1;y++)o.push(y*W+x1);if(y1>y0)for(let x=x1-1;x>=x0;x--)o.push(y1*W+x);if(x1>x0)for(let y=y1-1;y>y0;y--)o.push(y*W+x0);x0++;y0++;x1--;y1--}return o})();
 const SPAWN=[[0,0],[W-1,H-1],[W-1,0],[0,H-1]];
@@ -232,7 +233,7 @@ const TEAM_NAME=['粉紅隊','藍隊'],TEAM_COL=[2,3];
 // the one rule: blasts hit everyone (you, teammates, foes); in a bubble only a teammate's touch or a 針筒 saves you
 const trapTime=()=>TRAP;
 function fillTeams(hum){const t=[...hum],n=[0,0];hum.forEach(x=>n[x]++);while(t.length<4){const k=n[0]<=n[1]?0:1;t.push(k);n[k]++}return t}
-let tally=[0,0,0,0];       // wins per character this session
+let tally=CH.map(()=>0);       // wins per character this session
 const inp=[0,1,2,3].map(()=>({dx:0,dy:0,bp:0,last:0}));
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -715,7 +716,7 @@ function pickScreen(who,taken,cb,title){
   $('ok').onclick=()=>cb(sel);$('back').onclick=menu;
 }
 function arrange(humans){ // humans: chosen characters for slots 0..n-1; fill rest with AI
-  const rest=[0,1,2,3].filter(c=>!humans.includes(c));
+  const rest=shuffle(CH.map((_,i)=>i).filter(c=>!humans.includes(c))).slice(0,4-humans.length); // computers: random from the characters nobody picked
   // put the two humans in opposite corners
   slotChars=[...humans,...rest];
 }
@@ -796,7 +797,7 @@ function lobbyHost(){
   ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t!==hostTeam){hostTeam=t;lobbyHost()}});
   lobbyInfo()}
 function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x=>x.c===c);if(!g)return;
-  if(d.t==='pick'){const ch=d.ch|0;if(ch<0||ch>3)return;
+  if(d.t==='pick'){const ch=d.ch|0;if(ch<0||ch>=CH.length)return;
     if(takenChars().includes(ch)&&g.ch!==ch){try{c.send({t:'taken',taken:takenChars()})}catch(e){}return}
     g.ch=ch;try{c.send({t:'ok',ch})}catch(e){}if(inLobby())lobbyHost();else lobbyInfo();return}
   if(d.t==='team'){const t=d.tm===1?1:0;if(t!==g.tm&&inLobby()){g.tm=t;lobbyHost()}else lobbyInfo();return}
@@ -805,7 +806,7 @@ function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x
 function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lobbyHost();return}
   if(teamMode&&(teamCount(0)>2||teamCount(1)>2)){lobbyHost();return}
   guests.forEach(g=>g.slot=-1);ready.forEach((g,i)=>g.slot=i+1);
-  const hum=[hostCh,...ready.map(g=>g.ch)];slotChars=[...hum,...[0,1,2,3].filter(c=>!hum.includes(c))];humanSlots=hum.length;mySlots=[0];
+  const hum=[hostCh,...ready.map(g=>g.ch)];slotChars=[...hum,...shuffle(CH.map((_,i)=>i).filter(c=>!hum.includes(c))).slice(0,4-hum.length)];humanSlots=hum.length;mySlots=[0];
   slotTeams=fillTeams([hostTeam,...ready.map(g=>g.tm)]);
   G=newGame();ready.forEach(g=>G.ps[g.slot].net=true);inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
