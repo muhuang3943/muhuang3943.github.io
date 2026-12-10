@@ -147,7 +147,7 @@ function newGame(){
     else if(!safe.has(x+','+y)&&Math.random()<0.72){map[i]=2;const r=Math.random();if(r<0.42)hid[i]=r<0.16?0:r<0.30?1:2}}
   const ps=slotChars.map((ch,s)=>({id:s,ch,x:SPAWN[s][0]+.5,y:SPAWN[s][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
     aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0}));
-  return{map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),reveal:[],ps,
+  return{map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
     time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
 
@@ -192,7 +192,7 @@ function placeBomb(p){const [x,y]=cellOf(p);if(G.map[y*W+x]||bombAt(x,y))return;
 function explode(b){
   const i=G.bombs.indexOf(b);if(i<0)return;G.bombs.splice(i,1);sfx('boom');
   blastCells(b.x,b.y,b.r,(X,Y,k,m)=>{const j=Y*W+X;
-    G.fires[j]=FIRE;G.fdir[j]|=(k===0?4:k===1?1:2);
+    G.fires[j]=FIRE;G.fdir[j]|=(k===0?4:k===1?1:2);G.fown[j]=b.owner;
     if(m===2){G.map[j]=0;G.dirty=true;G.reveal.push(j);return false}
     if(G.items[j]>=0&&k!==0){G.items[j]=-1;return false}
     const o=bombAt(X,Y);if(o&&k!==0){explode(o);return false}
@@ -321,15 +321,26 @@ function camera(dt){ // keep the player on this device in view
 }
 addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
-/* icons: heart balloon (the "bomb"), heart (more power), wings (faster) */
+/* icons: heart balloon (the "bomb"), heart (more power), red winged shoe (faster) */
+// each character's balloon + blast colours: f fill, s outline, o/i outer/inner blast, g blast-centre gradient
+const PAL=[
+  {f:'#ffc928',s:'#d08f00',o:'#ffb300',i:'#ffe680',g:['#fff8d6','#ffd23a','#f5a000']},
+  {f:'#4cc777',s:'#24884a',o:'#5fd68a',i:'#d4f7df',g:['#f0fff4','#8fe3aa','#2fb860']},
+  {f:'#ff4f86',s:'#d82a62',o:'#ff7aa8',i:'#ffd3e2',g:['#fff0f5','#ff9cc0','#ff4f86']},
+  {f:'#5b9bf0',s:'#2f6cc2',o:'#7fb2f5',i:'#dbe9ff',g:['#f2f7ff','#a6c8f7','#4a8ae6']}];
+const HEART_D='M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z';
+const balloonSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path d="M32 58 q-3 8 2 13 q4 4 -1 9" fill="none" stroke="#b07a5a" stroke-width="2.4" stroke-linecap="round"/><path d="M28 61 L36 61 L32 55Z" fill="${st}"/><path d="${HEART_D}" fill="${f}" stroke="${st}" stroke-width="2.5"/><ellipse cx="18" cy="18" rx="6" ry="9" transform="rotate(35 18 18)" fill="#fff" opacity=".55"/><circle cx="26" cy="11" r="2.4" fill="#fff" opacity=".7"/></svg>`;
+const heartSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="${HEART_D}" fill="${f}" stroke="${st}" stroke-width="3"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".6"/></svg>`;
 const ICON_SVG={
-  balloon:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path d="M32 58 q-3 8 2 13 q4 4 -1 9" fill="none" stroke="#b07a5a" stroke-width="2.4" stroke-linecap="round"/><path d="M28 61 L36 61 L32 55Z" fill="#e0306a"/><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#ff4f86" stroke="#d82a62" stroke-width="2.5"/><ellipse cx="18" cy="18" rx="6" ry="9" transform="rotate(35 18 18)" fill="#fff" opacity=".55"/><circle cx="26" cy="11" r="2.4" fill="#fff" opacity=".7"/></svg>`,
-  heart:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#ff3d6e" stroke="#c91f50" stroke-width="3"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".6"/></svg>`,
-  wings:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><g id="w" fill="#bfe3ff" stroke="#5a9bd8" stroke-width="2.4" stroke-linejoin="round"><path d="M30 40 C30 26 22 14 10 12 C4 12 2 18 6 21 C1 23 1 30 6 31 C2 34 4 41 10 40 C10 46 18 48 22 44 C25 46 29 44 30 40Z"/><path d="M12 18 C18 20 23 26 25 33" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></g></defs><use href="#w"/><use href="#w" transform="translate(64 0) scale(-1 1)"/></svg>`};
+  balloon:balloonSvg('#ff4f86','#d82a62'),
+  heart:heartSvg('#ff3d6e','#c91f50'),
+  shoe:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M22 32 C17 21 10 16 3 17 C4 20 5 22 8 23 C4 24 4 28 7 29 C4 31 6 35 10 35 C11 38 17 39 22 36Z" fill="#fff" stroke="#8aa6c8" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 27 C15 24 11 23 8 23 M20 31 C16 29 12 29 9 30" fill="none" stroke="#8aa6c8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 47 C17 38 18 28 21 22 L33 21 C35 27 38 30 45 32 C54 34 61 38 61 46Z" fill="#ea3349" stroke="#a5172b" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 24 C26 23 30 23 33 22" fill="none" stroke="#a5172b" stroke-width="2"/><path d="M34 27 L38 24 M37 30 L41 27 M40 32 L44 29" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M48 34 C53 35 58 39 60 44" fill="none" stroke="#ff8a98" stroke-width="2.4" stroke-linecap="round"/><path d="M16 46 L61 46 C63 46 63 52 60 52 L18 52 C15 52 14 46 16 46Z" fill="#fff" stroke="#a5172b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="25" cy="31" rx="2.4" ry="4" fill="#fff" opacity=".45"/></svg>`};
+PAL.forEach((c,k)=>{ICON_SVG['balloon'+k]=balloonSvg(c.f,c.s);ICON_SVG['heart'+k]=heartSvg(c.f,c.s)});
 const iconUrl=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON_SVG[k]);
 const ICON_IMG={};for(const k in ICON_SVG){const i=new Image();i.src=iconUrl(k);ICON_IMG[k]=i}
 const ic=(k,sz=14)=>`<img src="${iconUrl(k)}" alt="" style="width:${sz}px;height:${sz}px;vertical-align:-2px">`;
-const ITEM_KEYS=['balloon','heart','wings'];
+const ITEM_KEYS=['balloon','heart','shoe'];
+const palOf=slot=>PAL[(G.ps[slot]||G.ps[0]).ch];
 
 function draw(now,dt){
   camera(dt||0);
@@ -344,14 +355,14 @@ function draw(now,dt){
     else if(G.items[j]>=0){const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
       const im=ICON_IMG[ITEM_KEYS[G.items[j]]],k=G.items[j]===0?.56:.5;if(im.complete)cx.drawImage(im,X+T/2-T*k/2,Y+T*.5-T*k/2*(G.items[j]===0?1.25:1)+b,T*k,T*k*(G.items[j]===0?1.25:1))}}
   // fire
-  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=Math.min(1,G.fires[j]/FIRE*1.6);cx.globalAlpha=a;
-    if(d&1){cx.fillStyle='#ff7aa8';cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle='#ffd3e2';cx.fillRect(X,Y+T*.3,T,T*.4)}
-    if(d&2){cx.fillStyle='#ff7aa8';cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle='#ffd3e2';cx.fillRect(X+T*.3,Y,T*.4,T)}
-    if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,'#fff0f5');g.addColorStop(.5,'#ff9cc0');g.addColorStop(1,'#ff4f86');cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
-    {const hi=ICON_IMG.heart,z=(d&4?.55:.38)*T*(1+0.25*(1-G.fires[j]/FIRE));if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
+  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=Math.min(1,G.fires[j]/FIRE*1.6),P=palOf(G.fown[j]);cx.globalAlpha=a;
+    if(d&1){cx.fillStyle=P.o;cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle=P.i;cx.fillRect(X,Y+T*.3,T,T*.4)}
+    if(d&2){cx.fillStyle=P.o;cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle=P.i;cx.fillRect(X+T*.3,Y,T*.4,T)}
+    if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,P.g[0]);g.addColorStop(.5,P.g[1]);g.addColorStop(1,P.g[2]);cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
+    {const hi=ICON_IMG['heart'+PAL.indexOf(P)],z=(d&4?.55:.38)*T*(1+0.25*(1-G.fires[j]/FIRE));if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
     cx.globalAlpha=1}
   // heart balloons (the "bombs"): swell and wobble faster just before they pop
-  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG.balloon;if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
+  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG['balloon'+PAL.indexOf(palOf(b.owner))];if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
     cx.save();cx.globalAlpha=al;cx.translate(X,Y);cx.rotate(rot);cx.drawImage(im,-w/2,-h*.62,w,h);cx.restore()};
   for(const b of G.bombs){const X=b.x*T+T/2,Y=b.y*T+T/2;
     cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.26,T*.07,0,0,7);cx.fill();balloon(b,X,Y,1,1)}
@@ -396,7 +407,7 @@ function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
   const key=G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('wings',12)}${p.spd}</i></div></div>`};
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon'+p.ch,11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${chip(G.ps[0])}${chip(G.ps[2])}</div><div class="grp gr">${chip(G.ps[3])}${chip(G.ps[1])}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -444,9 +455,10 @@ const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}"
 function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none';
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
-  <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('wings',18)} 跑更快</li>
+  <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
   <li>被炸到會被泡泡包住，<b style="font-weight:400;color:#e5484d">連按氣球鍵</b>可以逃出來</li>
   <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
+  <li>每個人的氣球和炸開的愛心，顏色跟自己的角色一樣</li>
   <li>留到最後的人獲勝！</li></ul>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
   <button class="b" id="m1">一個人玩（對電腦）</button>
@@ -552,9 +564,9 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lob
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
   const s={t:'st',sc:slotChars,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
     p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2)]),
-    b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2)]),f:[],it:[]};
+    b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2),b.owner]),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
-  for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2)]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
+  for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2),G.fown[j]]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
   guests.forEach(g=>{if(g.slot>=0&&g.c.open){s.me=g.slot;try{g.c.send(s)}catch(e){}}})}
 function joinScreen(){MODE='guest';
   show(`<h2>加入房間</h2><p>輸入朋友畫面上的 4 位數房間號</p><input class="inp" id="cd" inputmode="numeric" maxlength="4" autocomplete="off">
@@ -592,8 +604,8 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
       if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];p.face=a[8];p.moving=!!a[9];p.inv=a[10]});
     if(d.b.length>wasB)sfx('gput');
-    G.bombs=d.b.map(b=>({x:b[0],y:b[1],t:b[2],pass:new Set()}));
-    const hadFire=G.fdir.some(v=>v);G.fdir.fill(0);G.fires.fill(0);d.f.forEach(([j,dir,t])=>{G.fdir[j]=dir;G.fires[j]=t});if(!hadFire&&d.f.length)sfx('gboom');
+    G.bombs=d.b.map(b=>({x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass:new Set()}));
+    const hadFire=G.fdir.some(v=>v);G.fdir.fill(0);G.fires.fill(0);d.f.forEach(([j,dir,t,o])=>{G.fdir[j]=dir;G.fires[j]=t;G.fown[j]=o|0});if(!hadFire&&d.f.length)sfx('gboom');
     G.items.fill(-1);d.it.forEach(([j,t])=>G.items[j]=t);
     if(prevPh==='count'&&d.ph==='play')sfx('ggo');
     if(prevPh!=='end'&&d.ph==='end')setTimeout(showResult,900);
