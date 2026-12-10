@@ -706,7 +706,7 @@ function seatsHtml(seats,md){
   return `<div class="seats">${h}</div>`}
 const modeBtns=(md,host,ru)=>`<div class="seg">${host?`<button class="sg${md?'':' on'}" id="mf">各自對戰</button><button class="sg${md?' on':''}" id="mt">2 對 2</button>`:`<span class="sg on">${md?'2 對 2':'各自對戰'}</span>`}</div>
   <div class="seg">${host?rulesFor(md).map(r=>`<button class="sg rbtn${ru===r?' on':''}" data-r="${r}" style="--tc:#5fae54">${RULE_NAME[r]}</button>`).join(''):`<span class="sg on" style="--tc:#5fae54">${RULE_NAME[ru]||'經典'}</span>`}</div>
-  <div class="seg">地圖：${host?`<button class="sg on" id="mapb" style="--tc:#4a9fd8">${mapLabel(mapPick)} ▸</button>`:`<span class="sg on" style="--tc:#4a9fd8">${mapLabel(lobbyMp)}</span>`}</div>
+  <div class="seg">地圖：${host?`<button class="sg on" id="mapb" style="--tc:#4a9fd8">${mapLabel(mapPick)} ›</button>`:`<span class="sg on" style="--tc:#4a9fd8">${mapLabel(lobbyMp)}</span>`}</div>
   <div class="st" style="margin:0 0 4px">${md&&ru==='classic'?'被包住時連按可以逃出來，隊友碰一下也能救你':RULE_DESC[ru]||''}</div>`;
 const teamBtns=my=>`<div class="seg">我要加入：${[0,1].map(t=>`<button class="sg tbtn${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
 function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,ru:ruleMode,mp:mapPick,seats,my:g.tm})}catch(e){}})}
