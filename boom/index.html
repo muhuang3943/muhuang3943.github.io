@@ -95,9 +95,9 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 .how{text-align:left;font-size:14px;margin:10px auto 0;max-width:330px;padding-left:20px;color:#5a4a40}
 .how li{margin:3px 0}
 .maps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.mp{border:3px solid transparent;background:#fff;border-radius:14px;padding:5px;font:inherit;color:inherit}.mp img{width:100%;display:block;border-radius:8px}.mp b{font-weight:400;font-size:14px;display:block;margin-top:2px}.mp.sel{border-color:var(--org);background:#fff1e3}.mp .rnd{display:grid;place-items:center;aspect-ratio:15/13;background:linear-gradient(135deg,#ffd3e2,#cfe8ff,#d8f5c8);border-radius:8px;font-size:32px;color:#fff}
-.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}.pk:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.pk:last-child:nth-child(3n+1){grid-column:2}
 .pk{border:3px solid transparent;background:#fff;border-radius:16px;padding:8px 4px;cursor:pointer;font-size:16px;color:var(--ink)}
-.pk img{width:76px;height:76px;object-fit:contain;display:block;margin:0 auto 2px}
+.pk img{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 2px}
 .pk.head img{border-radius:50%}
 .pk.sel{border-color:var(--c);background:#fff3e0}
 .pk:disabled{opacity:.3}
@@ -134,7 +134,9 @@ const CH=[
   {name:'爸比',img:'img/husband.png',head:1,c:'#4caf74'},
   {name:'蘿蔔',img:'img/dog1.png',c:'#ff7fa8'},
   {name:'蕃薯',img:'img/dog2.png',c:'#5f8fdc'},
-  {name:'亞寶',img:'img/dog3.png',c:'#ef8a3c'}];
+  {name:'亞寶',img:'img/dog3.png',c:'#ef8a3c'},
+  {name:'妹妹',img:'img/sis.png',head:1,c:'#7cc6e8'},
+  {name:'妹婿',img:'img/bil.png',head:1,c:'#5b7fbf'}];
 const SHRINK=40,FALL_GAP=0.21;
 const SPIRAL=(()=>{const o=[];let x0=0,y0=0,x1=W-1,y1=H-1;while(x0<=x1&&y0<=y1&&o.length<W*H-15){for(let x=x0;x<=x1;x++)o.push(y0*W+x);for(let y=y0+1;y<=y1;y++)o.push(y*W+x1);if(y1>y0)for(let x=x1-1;x>=x0;x--)o.push(y1*W+x);if(x1>x0)for(let y=y1-1;y>y0;y--)o.push(y*W+x0);x0++;y0++;x1--;y1--}return o})();
 const SPAWN=[[0,0],[W-1,H-1],[W-1,0],[0,H-1]];
