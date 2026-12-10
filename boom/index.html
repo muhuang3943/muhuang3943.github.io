@@ -389,6 +389,7 @@ function dangerMulti(L){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=
 function bfsMulti(p,D,L,mg){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const r=bfs(p,D,L[0],null,mg);G.bombs=save;return r}
 function mateSafe(p,eb,D2){for(const q of G.ps){if(q===p||!q.alive||q.trap>0||!mate(q,p))continue;const [qx,qy]=cellOf(q);if(D2[qy*W+qx]===Infinity)continue;
   if(safeCount(bfs(q,D2,eb,null,q.ai?0.15:0.35),D2,1)<1)return false}return true}
+const needSafe=(p,x,y)=>G.ps.some(q=>q.alive&&foe(q,p)&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<5)?2:1;
 function safeCount(r,D,cap){let n=0;for(let j=0;j<W*H;j++)if(r.dist[j]>=0&&D[j]===Infinity&&++n>=cap)break;return n}
 // How badly would a balloon of p at (x,y) hurt the other side? kill = foes left with no way out
 function trapScore(p,x,y){const eb={x,y,r:p.range,t:FUSE},D2=danger(eb);let kill=0,sq=0;
@@ -416,9 +417,9 @@ function aiDecide(p,I){
   // can we plant here?
   if(mine<p.max&&!bombAt(sx,sy)){const h=hitsFrom(sx,sy,p.range,p);const ts=foesNear(sx,sy,p.range+3)?trapScore(p,sx,sy):null;
     const want=(ts&&ts.kill>0)||h.foe>0||(ts&&ts.sq>=2.5)||h.soft>0;
-    if(want){const eb=ts?ts.eb:{x:sx,y:sy,r:p.range,t:FUSE},D2=ts?ts.D2:danger(eb),r2=bfs(p,D2,eb,null,strict?0.8:0.6);
+    if(want){const eb=ts?ts.eb:{x:sx,y:sy,r:p.range,t:FUSE},D2=ts?ts.D2:danger(eb),r2=bfs(p,D2,eb,null,0.6);
       const n=safeCount(r2,D2,3)-(D2[s]===Infinity?1:0);
-      let safe=n>=(strict?3:ts&&ts.kill>0?1:2);
+      let safe=n>=needSafe(p,sx,sy);
       if(safe)safe=mateSafe(p,eb,D2);
       if(safe&&strict)for(const q of G.ps){if(!q.alive||!foe(q,p)||q.trap>0||Math.abs(q.x-p.x)+Math.abs(q.y-p.y)>4.5||G.bombs.filter(b=>b.owner===q.id).length>=q.max)continue;
         const [qx,qy]=cellOf(q);if(qx===sx&&qy===sy)continue;const eq={x:qx,y:qy,r:q.range,t:FUSE},Dq=dangerMulti([eb,eq]);if(safeCount(bfsMulti(p,Dq,[eb,eq],0.5),Dq,1)<1){safe=false;break}}
@@ -428,7 +429,7 @@ function aiDecide(p,I){
   for(let j=0;j<W*H;j++){if(dist[j]<0||D[j]!==Infinity)continue;const x=j%W,y=(j/W)|0;let sc=-dist[j]*0.9+Math.random()*0.15,bonus=0;
     if(G.items[j]>=0){const t=G.items[j];sc+=12+(early?4:0)+(t===1&&p.range<5?3:0)+(t===0&&p.max<4?3:0)+(t===2&&p.spd<3?2:0)+(t===3?(p.inj?2:7):0)}
     if(openN(j)<=1&&foesNear(x,y,3.5))sc-=4;
-    {let fd=99;for(const q of G.ps)if(q.alive&&foe(q,p))fd=Math.min(fd,(Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5))/humanW(q));if(fd<99)sc-=fd*(early?0.15:0.4)} // don't wait in dead ends next to a foe
+    {let fd=99;for(const q of G.ps)if(q.alive&&foe(q,p))fd=Math.min(fd,(Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5))/humanW(q));if(fd<99)sc-=fd*(early?0.35:0.6)} // don't wait in dead ends next to a foe
     if(!bombAt(x,y)&&mine<p.max){const h=hitsFrom(x,y,p.range,p);bonus=h.soft*2+h.foe*5;
       for(const q of G.ps)if(q.alive&&foe(q,p)&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<2.5)bonus+=2.5*humanW(q)}
     C.push({j,sc:sc+bonus,bonus,x,y})}
@@ -444,7 +445,7 @@ function aiDecide(p,I){
   C.sort((a,b)=>b.sc-a.sc);
   let best=-1,bs=-1e9,checks=0;
   for(const c of C){if(c.bonus>0){if(checks>=8||!(()=>{checks++;const eb={x:c.x,y:c.y,r:p.range,t:FUSE},D2=danger(eb),r2=bfs(p,D2,eb,[c.x,c.y],0.6);
-        return mateSafe(p,eb,D2)&&safeCount(r2,D2,4)-(D2[c.j]===Infinity?1:0)>=(strict?3:2)})()){c.sc-=c.bonus;if(c.sc>bs){bs=c.sc;best=c.j}continue}}
+        return mateSafe(p,eb,D2)&&safeCount(r2,D2,4)-(D2[c.j]===Infinity?1:0)>=needSafe(p,c.x,c.y)})()){c.sc-=c.bonus;if(c.sc>bs){bs=c.sc;best=c.j}continue}}
     if(c.sc>bs){bs=c.sc;best=c.j}if(c.bonus>0)break}
   if(best>=0&&bs>-6&&best!==s)go(best);
   else{ // hunt: walk toward the nearest foe (real people count as nearer)
