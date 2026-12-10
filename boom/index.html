@@ -26,6 +26,23 @@ body{background:linear-gradient(#bfe9ff,#dff4ff 70px,#7cc35a 70px);color:var(--i
 #timer{background:var(--cream);border-radius:12px;padding:4px 8px;text-align:center;font-size:22px;box-shadow:0 3px 0 rgba(0,0,0,.12);min-width:62px}
 #timer small{display:block;font-size:10px;color:#7a6658;line-height:1}
 #timer.warn{color:#e5484d}
+.grp{display:contents}
+.gl #timer{order:3}.gl .chip:nth-child(2){order:1}.gl .chip:nth-child(3){order:2}.gr .chip:nth-child(1){order:4}.gr .chip:nth-child(2){order:5}
+/* phone held sideways: chips + pad on the left, chips + bomb button on the right, map in the middle */
+body.land{display:grid;grid-template-columns:150px 1fr 150px;grid-template-rows:auto 1fr;column-gap:8px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+body.land #hud,body.touch.land #ctl{display:contents}
+body.land .grp{display:flex;flex-direction:column;gap:5px;grid-row:1}
+body.land .gl{grid-column:1}body.land .gr{grid-column:3}
+body.land .grp>*{order:0!important}
+body.land .chip{display:flex;align-items:center;gap:6px;text-align:left;padding:3px 6px}
+body.land .chip .av{width:32px;height:32px;margin:0;flex:none;border-width:2px}
+body.land .chip .tx{min-width:0}
+body.land #timer{font-size:18px;padding:2px 8px}
+body.land .chip b{font-size:12px}body.land .chip i{font-size:9px}
+body.land #stage{grid-column:2;grid-row:1/3;margin:0}
+body.land #pad{grid-column:1;grid-row:2;align-self:end;justify-self:center;margin-bottom:4px}
+body.land #bombBtn{grid-column:3;grid-row:2;align-self:end;justify-self:center;margin-bottom:10px}
+body.touch.land #quit{position:fixed;left:auto;right:max(10px,env(safe-area-inset-right));top:auto;bottom:max(130px,32%)}
 #stage{touch-action:none;flex:1 1 0;min-height:0;display:grid;place-items:center;position:relative;margin-top:6px}
 canvas{display:block;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.18);background:#a6dc7c}
 #ctl{touch-action:none;flex:none;display:none;justify-content:space-between;align-items:center;padding:6px 18px 4px;height:168px}
@@ -86,13 +103,13 @@ body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom
 (()=>{
 'use strict';
 /* ---------- settings ---------- */
-const W=11,H=13,ROUND=150,FUSE=2.5,FIRE=0.45,TRAP=4,MASH=7,BASE_SPD=3.3,SPD_UP=0.45;
+const W=15,H=13,ROUND=180,FUSE=2.5,FIRE=0.45,TRAP=4,MASH=7,BASE_SPD=3.3,SPD_UP=0.45;
 const CH=[
   {name:'女主人',img:'img/me.png',head:1,c:'#f5a623'},
   {name:'男主人',img:'img/husband.png',head:1,c:'#4caf74'},
   {name:'黃蘿蔔',img:'img/dog1.png',c:'#ff7fa8'},
   {name:'黃蕃薯',img:'img/dog2.png',c:'#5f8fdc'}];
-const SHRINK=30,FALL_GAP=0.21;
+const SHRINK=40,FALL_GAP=0.21;
 const SPIRAL=(()=>{const o=[];let x0=0,y0=0,x1=W-1,y1=H-1;while(x0<=x1&&y0<=y1&&o.length<W*H-15){for(let x=x0;x<=x1;x++)o.push(y0*W+x);for(let y=y0+1;y<=y1;y++)o.push(y*W+x1);if(y1>y0)for(let x=x1-1;x>=x0;x--)o.push(y1*W+x);if(x1>x0)for(let y=y1-1;y>y0;y--)o.push(y*W+x0);x0++;y0++;x1--;y1--}return o})();
 const SPAWN=[[0,0],[W-1,H-1],[W-1,0],[0,H-1]];
 const IMG=CH.map(c=>{const i=new Image();i.src=c.img;return i});
@@ -272,17 +289,31 @@ function aiDecide(p,I){
 
 /* ---------- drawing ---------- */
 let T=32,DPR=1;const PADT=0.55; // extra room above the top row so tall sprites are not cut off
+let CW=0,CHt=0,camX=0,camY=0,camG=null;
+const MINT=30; // on phones, never shrink tiles below this: the view follows your character instead
 function resize(){
+  document.body.classList.toggle('land',isTouch&&innerWidth>innerHeight);
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
-  T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));DPR=Math.min(3,window.devicePixelRatio||1);
-  cv.style.width=T*W+'px';cv.style.height=T*(H+PADT)+'px';cv.width=Math.round(T*W*DPR);cv.height=Math.round(T*(H+PADT)*DPR);
+  T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));
+  if(isTouch&&MODE!=='local2'&&T<MINT)T=MINT;
+  DPR=Math.min(3,window.devicePixelRatio||1);
+  CW=Math.min(aw,T*W);CHt=Math.min(ah,Math.round(T*(H+PADT)));
+  cv.style.width=CW+'px';cv.style.height=CHt+'px';cv.width=Math.round(CW*DPR);cv.height=Math.round(CHt*DPR);camG=null;
+}
+function camera(dt){ // keep the player on this device in view
+  const BW=W*T,BH=(H+PADT)*T;
+  const me=G&&(G.ps.find(p=>mySlots.includes(p.id)&&p.alive)||G.ps.find(p=>mySlots.includes(p.id)&&!p.alive&&performance.now()-p.dieT<1500)||G.ps.find(p=>p.alive));
+  let tx=me?me.x*T-CW/2:(BW-CW)/2,ty=me?(me.y+PADT)*T-CHt/2:(BH-CHt)/2;
+  tx=Math.max(0,Math.min(BW-CW,tx));ty=Math.max(0,Math.min(BH-CHt,ty));
+  if(camG!==G){camG=G;camX=tx;camY=ty}else{const k=Math.min(1,dt*7);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
 }
 addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
 const ITEM_ICON=['💣','🔥','👟'];
-function draw(now){
-  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W*T,(H+PADT)*T);cx.fillStyle='#8fca63';cx.fillRect(0,0,W*T,PADT*T);
-  cx.setTransform(DPR,0,0,DPR,0,T*PADT*DPR);
+function draw(now,dt){
+  camera(dt||0);
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#8fca63';cx.fillRect(0,0,CW,CHt);
+  cx.setTransform(DPR,0,0,DPR,-camX*DPR,(T*PADT-camY)*DPR);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){cx.fillStyle=(x+y)%2?'#9ad370':'#a6dc7c';cx.fillRect(x*T,y*T,T,T)}
   if(!G)return;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,m=G.map[j],X=x*T,Y=y*T;
@@ -332,10 +363,11 @@ function draw(now){
   // a bomb under a player would be hidden by the sprite: draw it again on top, a little see-through
   for(const b of G.bombs)if(G.ps.some(p=>p.alive&&Math.floor(p.x)===b.x&&Math.floor(p.y)===b.y)){const X=b.x*T+T/2,Y=b.y*T+T*.62,r=T*.24;cx.globalAlpha=.85;
     cx.fillStyle='#34405e';cx.beginPath();cx.arc(X,Y,r,0,7);cx.fill();cx.fillStyle=(now/90|0)%2?'#ffd25a':'#ff5a2a';cx.beginPath();cx.arc(X+r*.8,Y-r*.9,T*.07,0,7);cx.fill();cx.globalAlpha=1}
-  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${T*.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
-    const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,W*T/2,H*T/2);cx.fillText(s,W*T/2,H*T/2)}
-  if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W*T,H*T);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
-    cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,W*T/2,H*T/2);cx.fillText(s,W*T/2,H*T/2)}
+  cx.setTransform(DPR,0,0,DPR,0,0);const MX=CW/2,MY=CHt/2;
+  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
+    const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
+  if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,CW,CHt);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
 }
 
 /* ---------- HUD ---------- */
@@ -344,8 +376,8 @@ function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
   const key=G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><b>${c.name}</b><i>💣${p.max} 🔥${p.range} 👟${p.spd}</i></div>`};
-    $('hud').innerHTML=chip(G.ps[0])+chip(G.ps[2])+`<div id="timer"><small>剩下</small><span id="tm"></span></div>`+chip(G.ps[3])+chip(G.ps[1])}
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>💣${p.max} 🔥${p.range} 👟${p.spd}</i></div></div>`};
+    $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${chip(G.ps[0])}${chip(G.ps[2])}</div><div class="grp gr">${chip(G.ps[3])}${chip(G.ps[1])}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
 /* ---------- input ---------- */
@@ -510,7 +542,7 @@ function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(MODE==='guest'){if(G){G.ps.forEach(p=>{if(p.tx_!==undefined){p.x+=(p.tx_-p.x)*Math.min(1,dt*18);p.y+=(p.ty_-p.y)*Math.min(1,dt*18)}});if(now-lastIn>150)sendInput()}}
   else{acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}if(MODE==='host')sendState(false)}
-  draw(now);hud();requestAnimationFrame(frame)}
+  draw(now,dt);hud();requestAnimationFrame(frame)}
 resize();menu();requestAnimationFrame(frame);
 })();
 </script>
