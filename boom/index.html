@@ -454,7 +454,7 @@ const balloonSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6
 const heartSvg=(f,st)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="${HEART_D}" fill="${f}" stroke="${st}" stroke-width="3"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".6"/></svg>`;
 const ICON_SVG={
   balloon:balloonSvg('#ff4f86','#d82a62'),
-  heart:heartSvg('#ff3d6e','#c91f50'),
+  heart:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffd232"/><stop offset="1" stop-color="#d99200"/></linearGradient></defs><path d="${HEART_D}" fill="url(#gd)" stroke="#a86a00" stroke-width="3"/><path d="M32 50 C18 40 11 32 11 22 C11 15 16 10 21 10" fill="none" stroke="#fff" stroke-width="2" opacity=".35" stroke-linecap="round"/><ellipse cx="18" cy="19" rx="5" ry="8" transform="rotate(35 18 19)" fill="#fff" opacity=".75"/><path d="M50 6 L52 13 L59 15 L52 17 L50 24 L48 17 L41 15 L48 13Z" fill="#fff" stroke="#e0a400" stroke-width="1"/></svg>`,
   shoe:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M22 32 C17 21 10 16 3 17 C4 20 5 22 8 23 C4 24 4 28 7 29 C4 31 6 35 10 35 C11 38 17 39 22 36Z" fill="#fff" stroke="#8aa6c8" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 27 C15 24 11 23 8 23 M20 31 C16 29 12 29 9 30" fill="none" stroke="#8aa6c8" stroke-width="1.6" stroke-linecap="round"/><path d="M18 47 C17 38 18 28 21 22 L33 21 C35 27 38 30 45 32 C54 34 61 38 61 46Z" fill="#ea3349" stroke="#a5172b" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 24 C26 23 30 23 33 22" fill="none" stroke="#a5172b" stroke-width="2"/><path d="M34 27 L38 24 M37 30 L41 27 M40 32 L44 29" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M48 34 C53 35 58 39 60 44" fill="none" stroke="#ff8a98" stroke-width="2.4" stroke-linecap="round"/><path d="M16 46 L61 46 C63 46 63 52 60 52 L18 52 C15 52 14 46 16 46Z" fill="#fff" stroke="#a5172b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="25" cy="31" rx="2.4" ry="4" fill="#fff" opacity=".45"/></svg>`};
 PAL.forEach((c,k)=>{ICON_SVG['balloon'+k]=balloonSvg(c.f,c.s);ICON_SVG['heart'+k]=heartSvg(c.f,c.s)});
 const iconUrl=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON_SVG[k]);
@@ -480,7 +480,7 @@ function draw(now,dt){
     if(d&1){cx.fillStyle=P.o;cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle=P.i;cx.fillRect(X,Y+T*.3,T,T*.4)}
     if(d&2){cx.fillStyle=P.o;cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle=P.i;cx.fillRect(X+T*.3,Y,T*.4,T)}
     if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,P.g[0]);g.addColorStop(.5,P.g[1]);g.addColorStop(1,P.g[2]);cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
-    {const hi=ICON_IMG['heart'+PAL.indexOf(P)],z=(d&4?.55:.38)*T*(1+0.25*(1-G.fires[j]/(FIRE+FADE)));if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
+    {const hi=ICON_IMG['heart'+PAL.indexOf(P)],z=(d&4?.55:.38)*T;if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
     cx.globalAlpha=1}
   // heart balloons (the "bombs"): swell and wobble faster just before they pop
   const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG['balloon'+colOf(b.owner)];if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
