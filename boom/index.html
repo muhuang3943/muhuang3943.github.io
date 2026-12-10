@@ -339,9 +339,10 @@ function tryPush(p,I,dt){const dx=I.dx|0,dy=I.dy|0;
 // 站在氣球上再按一下（誰的都可以）：把氣球往角色面向的方向丟出去（飛過障礙物，落在 3 格外第一個空地）
 const THROW=3;
 function throwBomb(p,b){const [dx,dy]=p.dir||[p.face||1,0],free=(X,Y)=>inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y)&&!G.ps.some(q=>q.alive&&Math.floor(q.x)===X&&Math.floor(q.y)===Y);
-  let to=null;for(let k=THROW;inB(b.x+dx*k,b.y+dy*k);k++)if(free(b.x+dx*k,b.y+dy*k)){to=[b.x+dx*k,b.y+dy*k];break}
-  if(!to)for(let k=THROW-1;k>=1;k--)if(free(b.x+dx*k,b.y+dy*k)){to=[b.x+dx*k,b.y+dy*k];break}
-  if(!to)return;b.th={fx:b.x,fy:b.y,t0:performance.now()};b.x=to[0];b.y=to[1];b.pass=new Set();b.t=Math.max(b.t,0.4);sfx('put')}
+  // the map wraps round: past the left edge it comes in from the right (and top <-> bottom)
+  const len=dx?W:H,at=k=>[((b.x+dx*k)%W+W)%W,((b.y+dy*k)%H+H)%H];
+  let to=null,kk=0;for(const k of [...Array(len-1).keys()].map(i=>i+1).sort((a,c)=>(a<THROW)-(c<THROW)||(a<THROW?c-a:a-c))){const [X,Y]=at(k);if(free(X,Y)){to=[X,Y];kk=k;break}}
+  if(!to)return;b.th={fx:b.x,fy:b.y,dx,dy,k:kk,t0:performance.now()};b.x=to[0];b.y=to[1];b.pass=new Set();b.t=Math.max(b.t,0.4);sfx('put')}
 function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}} // 誰的氣球都可以：站在上面就能丟if(G.map[y*W+x]||bombAt(x,y))return;
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
   const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
@@ -593,7 +594,7 @@ function draw(now,dt){
   const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG.balloon0;if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
     cx.save();cx.globalAlpha=al;cx.translate(X,Y);cx.rotate(rot);cx.drawImage(im,-w/2,-h*.62,w,h);cx.restore()};
   for(const b of G.bombs){let X=b.x*T+T/2,Y=b.y*T+T/2;const k=b.th?(now-b.th.t0)/330:1;
-    if(k<1){const fx=b.th.fx*T+T/2,fy=b.th.fy*T+T/2,gx=fx+(X-fx)*k,gy=fy+(Y-fy)*k;cx.fillStyle='rgba(0,0,0,.12)';cx.beginPath();cx.ellipse(gx,gy+T*.38,T*.2,T*.05,0,0,7);cx.fill();balloon(b,gx,gy-Math.sin(k*Math.PI)*T*1.3,1.1,1);continue}
+    if(k<1){const th=b.th,dd=(th.k||0)*k,gx=(((th.fx+(th.dx||0)*dd)%W+W)%W)*T+T/2,gy=(((th.fy+(th.dy||0)*dd)%H+H)%H)*T+T/2;cx.fillStyle='rgba(0,0,0,.12)';cx.beginPath();cx.ellipse(gx,gy+T*.38,T*.2,T*.05,0,0,7);cx.fill();balloon(b,gx,gy-Math.sin(k*Math.PI)*T*1.3,1.1,1);continue}
     cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.26,T*.07,0,0,7);cx.fill();balloon(b,X,Y,1,1)}
   // players, sorted by y
   const ps=[...G.ps].sort((a,b)=>a.y-b.y);
@@ -757,7 +758,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
-  <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地）</li>
+  <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地；飛出地圖邊邊會從另一邊飛進來）</li>
   <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
@@ -917,7 +918,7 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lob
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
   const s={t:'st',lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
     p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl]),
-    b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0));return a}),f:[],it:[]};
+    b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0),b.th.dx,b.th.dy,b.th.k);return a}),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
   for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2),G.fown[j]]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
   guests.forEach(g=>{if(g.slot>=0&&g.c.open){s.me=g.slot;try{g.c.send(s)}catch(e){}}})}
@@ -962,7 +963,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
       if(p.trap<=0&&a[3]>0)sfx('gtrap');if(i===d.me&&(a[5]>p.max||a[6]>p.range||a[7]>p.spd||(a[12]|0)>p.inj||(a[13]&&!p.fly)||(a[15]&&!p.owl)||(a[14]&&!p.slow)))pickSnd(a[14]&&!p.slow&&a[14]!==2?5:0);p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';p.owlT=performance.now()}if(a[14]===2&&p.slow!==2)p.pirT=performance.now();p.slow=a[14]|0;p.owl=a[15]|0});
     if(d.b.length>wasB)sfx('gput');
     const oldB=G.bombs,meP=G.ps[d.me],nowB=performance.now();
-    G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);const nb={x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass};if(b.length>4){nb.th=o&&o.th?o.th:{fx:b[4],fy:b[5],t0:nowB-b[6]};nb.pass=new Set()}else if(o&&o.th)nb.th=o.th;return nb});
+    G.bombs=d.b.map(b=>{const o=oldB.find(q=>q.x===b[0]&&q.y===b[1]);let pass=o?o.pass:new Set();if(!o&&Math.abs(meP.x-(b[0]+.5))<0.95&&Math.abs(meP.y-(b[1]+.5))<0.95)pass=new Set([d.me]);const nb={x:b[0],y:b[1],t:b[2],owner:b[3]|0,pass};if(b.length>4){nb.th=o&&o.th?o.th:{fx:b[4],fy:b[5],t0:nowB-b[6],dx:b[7],dy:b[8],k:b[9]};nb.pass=new Set()}else if(o&&o.th)nb.th=o.th;return nb});
     oldB.forEach(q=>{if(q.pred&&nowB-q.pred<700&&!G.bombs.some(b=>(b.x===q.x&&b.y===q.y)||(b.th&&b.th.fx===q.x&&b.th.fy===q.y)))G.bombs.push(q)});
     const hadFire=G.fdir.some(v=>v);G.fdir.fill(0);G.fires.fill(0);d.f.forEach(([j,dir,t,o])=>{G.fdir[j]=dir;G.fires[j]=t;G.fown[j]=o|0});if(!hadFire&&d.f.length)sfx('gboom');
     G.items.fill(-1);d.it.forEach(([j,t])=>G.items[j]=t);
