@@ -291,8 +291,9 @@ function move(p,dx,dy,d){
 
 function blastCells(x,y,r,cb){ // cb(x,y,kind) kind:0 center,1 horiz,2 vert ; returns false to stop
   cb(x,y,0);
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=1;k<=r;k++){const X=x+dx*k,Y=y+dy*k;if(!inB(X,Y))break;const m=G.map[Y*W+X];if(m===1)break;
-    if(cb(X,Y,dx?1:2,m)===false||m===2)break}
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=1;k<=r;k++){const X=x+dx*k,Y=y+dy*k;if(!inB(X,Y))break;let m=G.map[Y*W+X];if(m===1)break;
+    if(!m&&G.reveal.includes(Y*W+X))m=3; // a box still breaking from another blast keeps blocking: no shooting through it
+    if(cb(X,Y,dx?1:2,m)===false||m>=2)break}
 }
 function placeBomb(p){const [x,y]=cellOf(p);if(G.map[y*W+x]||bombAt(x,y))return;
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
