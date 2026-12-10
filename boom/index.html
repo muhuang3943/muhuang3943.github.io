@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>狗狗炸彈大作戰</title>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"HuninnLocal";src:url(../fonts/huninn.woff2) format("woff2");font-display:block}
+button,input{font-family:inherit}
+:root{--ink:#3a2a20;--cream:#fff8ec;--org:#ff7a1a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(#bfe9ff,#dff4ff 70px,#7cc35a 70px);color:var(--ink);font:16px/1.4 "HuninnLocal","Huninn","Noto Sans TC",sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;padding:max(6px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom))}
+#hud{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto repeat(2,minmax(0,1fr));gap:4px;align-items:center;max-width:620px;width:100%;margin:0 auto}
+.chip{background:var(--cream);border-radius:12px;padding:3px 2px;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.12);transition:opacity .3s,filter .3s;position:relative}
+.chip.dead{opacity:.45;filter:grayscale(1)}
+.chip.dead::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;font-size:38px;color:#e5484d}
+.chip.trap{animation:shake .3s infinite}
+.chip .av{width:38px;height:38px;border-radius:50%;overflow:hidden;margin:0 auto;border:3px solid var(--c);background:#fff;position:relative}
+.chip .av img{position:absolute;width:100%;left:0;top:0}
+.chip .av.dog img{width:150%;left:-25%;top:-6%}
+.chip b{display:block;font-weight:400;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip i{font-style:normal;font-size:10px;color:#7a6658;white-space:nowrap}
+.chip .who{position:absolute;top:-4px;right:-2px;background:var(--c);color:#fff;font-size:10px;border-radius:6px;padding:0 4px}
+#timer{background:var(--cream);border-radius:12px;padding:4px 8px;text-align:center;font-size:22px;box-shadow:0 3px 0 rgba(0,0,0,.12);min-width:62px}
+#timer small{display:block;font-size:10px;color:#7a6658;line-height:1}
+#timer.warn{color:#e5484d}
+#stage{touch-action:none;flex:1 1 0;min-height:0;display:grid;place-items:center;position:relative;margin-top:6px}
+canvas{display:block;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.18);background:#a6dc7c}
+#ctl{touch-action:none;flex:none;display:none;justify-content:space-between;align-items:center;padding:6px 18px 4px;height:168px}
+body.touch #ctl{display:flex}
+#pad{width:150px;height:150px;position:relative;touch-action:none}
+#pad div{position:absolute;width:50px;height:50px;background:rgba(255,255,255,.85);border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.18);display:grid;place-items:center;font-size:20px;color:#7a6658;pointer-events:none}
+#pad div.on{background:#ffd8a8;transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+#bombBtn{width:110px;height:110px;border-radius:50%;border:0;background:var(--org);box-shadow:0 6px 0 #c4570c;color:#fff;font-size:22px;line-height:1.2;touch-action:none}
+#bombBtn.on{transform:translateY(4px);box-shadow:0 2px 0 #c4570c}
+#keys{flex:none;text-align:center;font-size:12px;color:#2f5a1f;padding-top:6px}
+body.touch #keys{display:none}
+#quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
+body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom:150px;width:36px;height:36px}
+#ov{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(40,60,30,.35);z-index:10}
+#ov.hide{display:none}
+.card{background:var(--cream);border-radius:22px;padding:18px 16px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.18);max-height:100%;overflow:auto}
+.card h1{font-weight:400;font-size:30px;margin:0 0 4px;color:var(--org)}
+.card h2{font-weight:400;font-size:24px;margin:0 0 8px}
+.card p{margin:6px 0;font-size:14px;color:#6a5a50}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.b{border:0;border-radius:16px;padding:12px 18px;font-size:18px;background:var(--org);color:#fff;box-shadow:0 4px 0 #c4570c;cursor:pointer}
+.b.blue{background:#6f8fb8;box-shadow:0 4px 0 #4d6a8f}
+.b.green{background:#5cae6e;box-shadow:0 4px 0 #3f8450}
+.b.alt{background:#fff;color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.b:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.b:disabled{opacity:.4}
+.team{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}
+.team img{width:56px;height:56px;object-fit:contain}
+.how{text-align:left;font-size:14px;margin:10px auto 0;max-width:330px;padding-left:20px;color:#5a4a40}
+.how li{margin:3px 0}
+.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+.pk{border:3px solid transparent;background:#fff;border-radius:16px;padding:8px 4px;cursor:pointer;font-size:16px;color:var(--ink)}
+.pk img{width:76px;height:76px;object-fit:contain;display:block;margin:0 auto 2px}
+.pk.head img{border-radius:50%}
+.pk.sel{border-color:var(--c);background:#fff3e0}
+.pk:disabled{opacity:.3}
+.pk small{display:block;font-size:11px;color:#9a8678}
+.code{font-size:44px;letter-spacing:8px;margin:6px 0;color:var(--org)}
+.inp{font-size:32px;width:170px;text-align:center;letter-spacing:8px;border-radius:14px;border:2px solid #e0cdb5;padding:6px;background:#fff}
+.st{font-size:14px;color:#7a6658;margin-top:8px}
+.big img{width:110px;height:110px;object-fit:contain}
+.big img.head{border-radius:50%}
+.tally{display:flex;justify-content:center;gap:10px;font-size:13px;color:#6a5a50;margin-top:8px;flex-wrap:wrap}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button></div>
+<div id="ctl">
+  <div id="pad"><div style="left:50px;top:0">▲</div><div style="left:0;top:50px">◀</div><div style="left:100px;top:50px">▶</div><div style="left:50px;top:100px">▼</div></div>
+  <button id="bombBtn">放<br>炸彈</button>
+</div>
+<div id="keys">方向鍵 / WASD 移動 · 空白鍵 放炸彈</div>
+<div id="ov"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(()=>{
+'use strict';
+/* ---------- settings ---------- */
+const W=11,H=13,ROUND=150,FUSE=2.5,FIRE=0.45,TRAP=4,MASH=7,BASE_SPD=3.3,SPD_UP=0.45;
+const CH=[
+  {name:'我',img:'img/me.png',head:1,c:'#f5a623'},
+  {name:'先生',img:'img/husband.png',head:1,c:'#4caf74'},
+  {name:'黃蘿蔔',img:'img/dog1.png',c:'#ff7fa8'},
+  {name:'黃蕃薯',img:'img/dog2.png',c:'#5f8fdc'}];
+const SHRINK=30,FALL_GAP=0.21;
+const SPIRAL=(()=>{const o=[];let x0=0,y0=0,x1=W-1,y1=H-1;while(x0<=x1&&y0<=y1&&o.length<W*H-15){for(let x=x0;x<=x1;x++)o.push(y0*W+x);for(let y=y0+1;y<=y1;y++)o.push(y*W+x1);if(y1>y0)for(let x=x1-1;x>=x0;x--)o.push(y1*W+x);if(x1>x0)for(let y=y1-1;y>y0;y--)o.push(y*W+x0);x0++;y0++;x1--;y1--}return o})();
+const SPAWN=[[0,0],[W-1,H-1],[W-1,0],[0,H-1]];
+const IMG=CH.map(c=>{const i=new Image();i.src=c.img;return i});
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(isTouch)document.body.classList.add('touch');
+
+/* ---------- state ---------- */
+let MODE='solo';           // solo | local2 | host | guest
+let G=null;                // game state (authoritative on solo/local2/host; mirror on guest)
+let mySlots=[0];           // slots controlled on this device
+let slotChars=[0,1,2,3];   // character per slot
+let humanSlots=1;          // how many slots are humans (rest AI)
+let tally=[0,0,0,0];       // wins per character this session
+const inp=[0,1,2,3].map(()=>({dx:0,dy:0,bp:0,last:0}));
+
+function newGame(){
+  const map=new Uint8Array(W*H),hid=new Int8Array(W*H).fill(-1);
+  const safe=new Set();SPAWN.forEach(([x,y])=>{[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>safe.add((x+a)+','+(y+b)))});
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;
+    if(x%2===1&&y%2===1)map[i]=1;
+    else if(!safe.has(x+','+y)&&Math.random()<0.72){map[i]=2;const r=Math.random();if(r<0.42)hid[i]=r<0.16?0:r<0.30?1:2}}
+  const ps=slotChars.map((ch,s)=>({id:s,ch,x:SPAWN[s][0]+.5,y:SPAWN[s][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
+    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0}));
+  return{map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),reveal:[],ps,
+    time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
+}
+
+/* ---------- helpers ---------- */
+const inB=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const bombAt=(x,y)=>G.bombs.find(b=>b.x===x&&b.y===y);
+function blocked(x,y,p){if(!inB(x,y))return true;if(G.map[y*W+x])return true;const b=bombAt(x,y);return !!b&&!b.pass.has(p.id)}
+const speedOf=p=>BASE_SPD+p.spd*SPD_UP;
+const cellOf=p=>[Math.floor(p.x),Math.floor(p.y)];
+
+function move(p,dx,dy,d){
+  if(!dx&&!dy){p.moving=false;return}
+  p.moving=true;if(dx)p.face=dx;
+  const H_=!!dx,dir=dx||dy;
+  let along=H_?'x':'y',perp=H_?'y':'x';
+  const c=Math.floor(p[perp]),off=p[perp]-(c+.5),ca=Math.floor(p[along]);
+  const cellFree=(a,q)=>H_?!blocked(a,q,p):!blocked(q,a,p);
+  if(Math.abs(off)>0.01){
+    let t=c;
+    if(!cellFree(ca+dir,c)){const alt=c+Math.sign(off);if(Math.abs(off)>0.18&&cellFree(ca+dir,alt)&&cellFree(ca,alt))t=alt}
+    const tc=t+.5,dd=tc-p[perp],st=Math.min(Math.abs(dd),d);
+    p[perp]+=Math.sign(dd)*st;d-=st;
+    if(Math.abs(tc-p[perp])>0.01||d<=0)return;
+    p[perp]=tc;
+  }
+  const q=Math.floor(p[perp]);let n=p[along]+dir*d;
+  const front=dir>0?Math.floor(n+0.5-1e-6):Math.floor(n-0.5);
+  if(front!==ca&&!cellFree(front,q))n=dir>0?front-0.5:front+1.5;
+  if(dir>0&&n<p[along]-1e-6)n=p[along];if(dir<0&&n>p[along]+1e-6)n=p[along];
+  p[along]=n;
+}
+
+function blastCells(x,y,r,cb){ // cb(x,y,kind) kind:0 center,1 horiz,2 vert ; returns false to stop
+  cb(x,y,0);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=1;k<=r;k++){const X=x+dx*k,Y=y+dy*k;if(!inB(X,Y))break;const m=G.map[Y*W+X];if(m===1)break;
+    if(cb(X,Y,dx?1:2,m)===false||m===2)break}
+}
+function placeBomb(p){const [x,y]=cellOf(p);if(G.map[y*W+x]||bombAt(x,y))return;
+  if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
+  const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
+  G.bombs.push({x,y,t:FUSE,r:p.range,owner:p.id,pass});sfx('put')}
+function explode(b){
+  const i=G.bombs.indexOf(b);if(i<0)return;G.bombs.splice(i,1);sfx('boom');
+  blastCells(b.x,b.y,b.r,(X,Y,k,m)=>{const j=Y*W+X;
+    G.fires[j]=FIRE;G.fdir[j]|=(k===0?4:k===1?1:2);
+    if(m===2){G.map[j]=0;G.dirty=true;G.reveal.push(j);return false}
+    if(G.items[j]>=0&&k!==0){G.items[j]=-1;return false}
+    const o=bombAt(X,Y);if(o&&k!==0){explode(o);return false}
+  });
+}
+
+/* ---------- simulation ---------- */
+function step(dt){
+  if(!G)return;
+  if(G.phase==='count'){G.cd-=dt;if(G.cd<=0){G.phase='play';G.ps.forEach(p=>p.bpLast=inp[p.id].bp);sfx('go')}return}
+  if(G.phase==='end'){return}
+  G.time-=dt;
+  if(G.time<SHRINK&&G.fallI<SPIRAL.length){G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j/W)|0;
+    if(G.map[j]!==1){G.map[j]=1;G.items[j]=-1;G.hid[j]=-1;G.dirty=true;const b=bombAt(x,y);if(b)G.bombs.splice(G.bombs.indexOf(b),1);
+      for(const p of G.ps){if(!p.alive)continue;const [a,c]=cellOf(p);if(a===x&&c===y)kill(p)}sfx('fall')}}}
+  for(const p of G.ps){if(!p.alive)continue;
+    const I=p.ai?aiInput(p,dt):inp[p.id];
+    const pressed=I.bp!==p.bpLast;p.bpLast=I.bp;
+    p.inv=Math.max(0,p.inv-dt);
+    if(p.trap>0){
+      p.trap-=dt;if(pressed){p.mash++;if(p.mash>=MASH){p.trap=0;p.inv=1.2;sfx('free')}}
+      if(p.trap>0)move(p,I.dx,I.dy,speedOf(p)*0.22*dt);
+      else if(p.mash<MASH){kill(p)}
+    }else{move(p,I.dx,I.dy,speedOf(p)*dt);if(pressed)placeBomb(p)}
+    const [x,y]=cellOf(p),j=y*W+x;
+    if(p.trap<=0&&G.items[j]>=0){const t=G.items[j];G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else p.spd=Math.min(5,p.spd+1);sfx('item')}
+  }
+  for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
+  for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
+  for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
+  G.reveal=G.reveal.filter(j=>{if(G.fires[j]>0)return true;if(G.hid[j]>=0){G.items[j]=G.hid[j];G.hid[j]=-1}return false});
+  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p);if(G.fires[y*W+x]>0){p.trap=TRAP;p.mash=0;sfx('trap')}}
+  for(const p of G.ps){if(!p.alive||p.trap<=0)continue;
+    for(const q of G.ps)if(q!==p&&q.alive&&q.trap<=0&&Math.hypot(q.x-p.x,q.y-p.y)<0.75){kill(p);break}}
+  const alive=G.ps.filter(p=>p.alive);
+  if(alive.length<=1||G.time<=0){G.time=Math.max(0,G.time);G.phase='end';G.winner=alive.length===1?alive[0].id:-1;if(alive.length===1)tally[alive[0].ch]++;setTimeout(showResult,1100)}
+}
+function kill(p){p.alive=false;p.trap=0;p.dieT=performance.now();sfx('out')}
+
+/* ---------- computer players ---------- */
+function danger(extra){
+  const D=new Float32Array(W*H).fill(Infinity);
+  const L=G.bombs.map(b=>({x:b.x,y:b.y,r:b.r,t:b.t}));if(extra)L.push(extra);
+  for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
+  for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
+  for(let j=0;j<W*H;j++)if(G.fires[j]>0)D[j]=Math.min(D[j],G.fires[j]-FIRE);
+  if(G.time<SHRINK+3)for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+16);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t)}
+  return D;
+}
+function bfs(p,D,extraBomb,from){ // returns {dist,par} over cells passable in time
+  const [sx,sy]=from||cellOf(p),st=1/speedOf(p),N=W*H,dist=new Int16Array(N).fill(-1),par=new Int16Array(N).fill(-1);
+  const q=[sy*W+sx];dist[q[0]]=0;
+  while(q.length){const c=q.shift(),x=c%W,y=(c/W)|0;if(dist[c]>14)continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(!inB(X,Y))continue;const j=Y*W+X;if(dist[j]>=0)continue;
+      if(G.map[j]||bombAt(X,Y)||(extraBomb&&extraBomb.x===X&&extraBomb.y===Y))continue;
+      const t=(dist[c]+1)*st;if(!(t<D[j]-0.35||t>D[j]+FIRE+0.15))continue;
+      dist[j]=dist[c]+1;par[j]=c;q.push(j)}}
+  return{dist,par};
+}
+function hitsFrom(x,y,r,self){let soft=0,foe=0;
+  blastCells(x,y,r,(X,Y,k,m)=>{if(m===2)soft++;for(const q of G.ps)if(q.alive&&q.id!==self.id){const [a,b]=cellOf(q);if(a===X&&b===Y)foe+=q.trap>0?0:1}});return{soft,foe}}
+function aiInput(p,dt){
+  const I=inp[p.id];
+  if(p.trap>0){p.mashT-=dt;if(p.mashT<=0){p.mashT=0.16+Math.random()*0.22;I.bp++}I.dx=I.dy=0;return I}
+  p.aiT-=dt;
+  const atT=p.tx>=0&&Math.abs(p.x-(p.tx+.5))<0.08&&Math.abs(p.y-(p.ty+.5))<0.08;
+  if(p.tx<0||p.aiT<=0||(atT&&p.aiT<0.12)){p.aiT=0.2;aiDecide(p,I)}
+  if(p.tx>=0){const ddx=p.tx+.5-p.x,ddy=p.ty+.5-p.y;
+    if(Math.abs(ddx)>0.04){I.dx=Math.sign(ddx);I.dy=0}else if(Math.abs(ddy)>0.04){I.dy=Math.sign(ddy);I.dx=0}else{I.dx=I.dy=0}}
+  else I.dx=I.dy=0;
+  return I;
+}
+function aiDecide(p,I){
+  const D=danger(),[sx,sy]=cellOf(p),s=sy*W+sx,{dist,par}=bfs(p,D);
+  const firstStep=j=>{let c=j;while(par[c]>=0&&par[c]!==s)c=par[c];return c};
+  const go=j=>{if(j===s){p.tx=sx;p.ty=sy;return}const c=firstStep(j);p.tx=c%W;p.ty=(c/W)|0};
+  if(D[s]!==Infinity){ // escape
+    let best=-1,bd=99;for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity&&dist[j]<bd){bd=dist[j];best=j}
+    if(best>=0)go(best);else{p.tx=sx;p.ty=sy}return}
+  // can we plant here?
+  const mine=G.bombs.filter(b=>b.owner===p.id).length;
+  if(mine<p.max&&!bombAt(sx,sy)){const h=hitsFrom(sx,sy,p.range,p);
+    if((h.foe>0&&Math.random()<0.85)||(h.soft>0&&Math.random()<0.75)){
+      const eb={x:sx,y:sy,r:p.range,t:FUSE},D2=danger(eb),r2=bfs(p,D2,eb);
+      let ok=false;for(let j=0;j<W*H;j++)if(r2.dist[j]>0&&D2[j]===Infinity){ok=true;break}
+      if(ok){I.bp++;p.tx=sx;p.ty=sy;p.aiT=0.05;return}}}
+  // choose a goal
+  const C=[];
+  for(let j=0;j<W*H;j++){if(dist[j]<0||D[j]!==Infinity)continue;const x=j%W,y=(j/W)|0;let sc=-dist[j]*0.9+Math.random()*0.6,bonus=0;
+    if(G.items[j]>=0)sc+=9;
+    for(const q of G.ps)if(q.alive&&q.id!==p.id&&q.trap>0){const [a,b]=cellOf(q);if(a===x&&b===y)sc+=14}
+    if(!bombAt(x,y)){const h=hitsFrom(x,y,p.range,p);bonus=h.soft*2.2+h.foe*4;
+      for(const q of G.ps)if(q.alive&&q.id!==p.id&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<2.2)bonus+=2}
+    C.push({j,sc:sc+bonus,bonus,x,y})}
+  C.sort((a,b)=>b.sc-a.sc);
+  let best=-1,bs=-1e9,checks=0;
+  for(const c of C){if(c.bonus>0){if(checks>=6||!(()=>{checks++;const eb={x:c.x,y:c.y,r:p.range,t:FUSE},D2=danger(eb),r2=bfs(p,D2,eb,[c.x,c.y]);
+        for(let j=0;j<W*H;j++)if(r2.dist[j]>0&&D2[j]===Infinity)return true;return false})()){c.sc-=c.bonus;if(c.sc>bs){bs=c.sc;best=c.j}continue}}
+    if(c.sc>bs){bs=c.sc;best=c.j}if(c.bonus>0)break}
+  if(best>=0&&bs>-6&&best!==s)go(best);
+  else{ // walk toward nearest foe
+    let tgt=null,td=1e9;for(const q of G.ps)if(q.alive&&q.id!==p.id){const d=Math.abs(q.x-p.x)+Math.abs(q.y-p.y);if(d<td){td=d;tgt=q}}
+    let bj=-1,bd=1e9;if(tgt)for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const d=Math.abs(j%W+.5-tgt.x)+Math.abs(((j/W)|0)+.5-tgt.y);if(d<bd){bd=d;bj=j}}
+    if(bj>=0)go(bj);else{p.tx=sx;p.ty=sy}}
+}
+
+/* ---------- drawing ---------- */
+let T=32,DPR=1;
+function resize(){
+  const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
+  T=Math.max(16,Math.floor(Math.min(aw/W,ah/H)));DPR=Math.min(3,window.devicePixelRatio||1);
+  cv.style.width=T*W+'px';cv.style.height=T*H+'px';cv.width=Math.round(T*W*DPR);cv.height=Math.round(T*H*DPR);
+}
+addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+const ITEM_ICON=['💣','🔥','👟'];
+function draw(now){
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W*T,H*T);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){cx.fillStyle=(x+y)%2?'#9ad370':'#a6dc7c';cx.fillRect(x*T,y*T,T,T)}
+  if(!G)return;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,m=G.map[j],X=x*T,Y=y*T;
+    if(m===1){cx.fillStyle='#6e737c';rr(X+1,Y+1,T-2,T-2,T*.2);cx.fill();cx.fillStyle='#8a8f99';rr(X+1,Y+1,T-2,T*.78,T*.2);cx.fill();cx.fillStyle='rgba(255,255,255,.25)';rr(X+T*.18,Y+T*.14,T*.4,T*.1,T*.05);cx.fill()}
+    else if(m===2){cx.fillStyle='#c98c45';rr(X+2,Y+2,T-4,T-4,T*.16);cx.fill();cx.fillStyle='#e8b36a';rr(X+2,Y+2,T-4,T*.8,T*.16);cx.fill();
+      cx.fillStyle='#c98c45';cx.fillRect(X+T*.18,Y+T*.28,T*.64,T*.07);cx.fillRect(X+T*.18,Y+T*.52,T*.64,T*.07)}
+    else if(G.items[j]>=0){const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
+      cx.font=`${T*.5}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(ITEM_ICON[G.items[j]],X+T/2,Y+T*.52+b)}}
+  // fire
+  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=Math.min(1,G.fires[j]/FIRE*1.6);cx.globalAlpha=a;
+    if(d&1){cx.fillStyle='#ff8a2a';cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle='#ffd25a';cx.fillRect(X,Y+T*.3,T,T*.4)}
+    if(d&2){cx.fillStyle='#ff8a2a';cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle='#ffd25a';cx.fillRect(X+T*.3,Y,T*.4,T)}
+    if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,'#fffbe0');g.addColorStop(.45,'#ffc94a');g.addColorStop(1,'#ff7a2a');cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
+    cx.globalAlpha=1}
+  // bombs (placeholder icon, to be replaced by the user's picture)
+  for(const b of G.bombs){const X=b.x*T+T/2,Y=b.y*T+T/2,s=1+Math.sin(now/(b.t<0.8?60:140))*0.07,r=T*.36*s;
+    cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(X,Y+T*.33,T*.3,T*.08,0,0,7);cx.fill();
+    cx.fillStyle='#34405e';cx.beginPath();cx.arc(X,Y+T*.04,r,0,7);cx.fill();
+    cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.arc(X-r*.35,Y-r*.3,r*.28,0,7);cx.fill();
+    cx.strokeStyle='#8a6a3a';cx.lineWidth=T*.07;cx.beginPath();cx.moveTo(X+r*.4,Y-r*.7);cx.quadraticCurveTo(X+r*.7,Y-r*1.2,X+r*.95,Y-r*1.05);cx.stroke();
+    cx.fillStyle=(now/90|0)%2?'#ffd25a':'#ff5a2a';cx.beginPath();cx.arc(X+r*.98,Y-r*1.08,T*.08,0,7);cx.fill()}
+  // players, sorted by y
+  const ps=[...G.ps].sort((a,b)=>a.y-b.y);
+  for(const p of ps){const c=CH[p.ch];let alpha=1;
+    if(!p.alive){const k=(now-p.dieT)/700;if(k>1)continue;alpha=1-k}
+    const X=p.x*T,Y=p.y*T,bob=p.moving&&p.trap<=0?Math.abs(Math.sin(now/90))*T*.08:0;
+    cx.globalAlpha=alpha*(p.inv>0&&((now/80|0)%2)?0.5:1);
+    cx.fillStyle=c.c+'88';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.36,T*.11,0,0,7);cx.fill();
+    const im=IMG[p.ch];
+    if(c.head){const r=T*.5;cx.save();cx.translate(X,Y-bob-T*.02);cx.fillStyle=c.c;cx.beginPath();cx.arc(0,0,r+T*.07,0,7);cx.fill();
+      cx.beginPath();cx.arc(0,0,r,0,7);cx.clip();if(im.complete)cx.drawImage(im,-r,-r,r*2,r*2);cx.restore()}
+    else if(im.complete&&im.naturalWidth){const h=T*1.4,w=h*im.naturalWidth/im.naturalHeight;cx.save();cx.translate(X,Y+T*.42-bob);if(p.face<0)cx.scale(-1,1);cx.drawImage(im,-w/2,-h,w,h);cx.restore()}
+    if(p.trap>0){const r=T*.78,k=p.trap/TRAP;
+      cx.fillStyle='rgba(170,220,255,.45)';cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=T*.06;cx.beginPath();cx.arc(X,Y-T*.1,r,0,7);cx.fill();cx.stroke();
+      cx.fillStyle='rgba(255,255,255,.8)';cx.beginPath();cx.ellipse(X-r*.4,Y-T*.1-r*.45,r*.18,r*.1,-.6,0,7);cx.fill();
+      cx.strokeStyle='#e5484d';cx.lineWidth=T*.08;cx.beginPath();cx.arc(X,Y-T*.1,r+T*.08,-Math.PI/2,-Math.PI/2+k*Math.PI*2);cx.stroke();
+      if(mySlots.includes(p.id)){cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.1;
+        const txt=`連按炸彈鍵逃出 ${p.mash}/${MASH}`;cx.strokeText(txt,X,Y-T*1.15);cx.fillText(txt,X,Y-T*1.15)}}
+    if(mySlots.includes(p.id)&&p.alive&&(MODE==='local2'||MODE==='host'||MODE==='guest')){cx.font=`${T*.32}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+      const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'我';let ty=Y-(c.head?T*.72:T*1.12)-bob;if(ty<T*.25)ty=Y+T*.62;cx.fillStyle=c.c;rr(X-T*.3,ty-T*.2,T*.6,T*.4,T*.15);cx.fill();cx.fillStyle='#fff';cx.fillText(lab,X,ty+T*.01)}
+    cx.globalAlpha=1}
+  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${T*.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
+    const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,W*T/2,H*T/2);cx.fillText(s,W*T/2,H*T/2)}
+  if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W*T,H*T);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,W*T/2,H*T/2);cx.fillText(s,W*T/2,H*T/2)}
+}
+
+/* ---------- HUD ---------- */
+let hudKey='';
+function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
+  const key=G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
+  if(key!==hudKey){hudKey=key;
+    const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'我'):p.ai?'電腦':'朋友';
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><b>${c.name}</b><i>💣${p.max} 🔥${p.range} 👟${p.spd}</i></div>`};
+    $('hud').innerHTML=chip(G.ps[0])+chip(G.ps[2])+`<div id="timer"><small>剩下</small><span id="tm"></span></div>`+chip(G.ps[3])+chip(G.ps[1])}
+  const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
+
+/* ---------- input ---------- */
+const held=[[],[]]; // direction stacks for keyboard players
+const KEYS={KeyW:[0,0,-1],KeyS:[0,0,1],KeyA:[0,-1,0],KeyD:[0,1,0],ArrowUp:[1,0,-1],ArrowDown:[1,0,1],ArrowLeft:[1,-1,0],ArrowRight:[1,1,0]};
+function kslot(k){return MODE==='local2'?k:0}
+addEventListener('keydown',e=>{if(e.repeat){if(KEYS[e.code]||e.code==='Space')e.preventDefault();return}
+  const k=KEYS[e.code];if(k){e.preventDefault();const s=kslot(k[0]);const st=held[s];const v=k[1]+','+k[2];if(!st.includes(v))st.push(v);syncKeys(s);return}
+  if(e.code==='Space'||e.code==='KeyF'||e.code==='KeyJ'){e.preventDefault();press(0)}
+  if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Slash'||e.code==='Numpad0'){if(G&&MODE==='local2'){e.preventDefault();press(1)}else if(G&&G.phase==='play'){e.preventDefault();press(0)}}});
+addEventListener('keyup',e=>{const k=KEYS[e.code];if(!k)return;const s=kslot(k[0]),v=k[1]+','+k[2];held[s]=held[s].filter(x=>x!==v);syncKeys(s)});
+function syncKeys(s){const v=held[s][held[s].length-1];const [dx,dy]=v?v.split(',').map(Number):[0,0];setDir(s,dx,dy)}
+function slotOfLocal(s){return MODE==='guest'?1:s}
+function setDir(s,dx,dy){const i=inp[slotOfLocal(s)];i.dx=dx;i.dy=dy;if(MODE==='guest')sendInput()}
+function press(s){if(!G||G.phase==='end')return;inp[slotOfLocal(s)].bp++;if(MODE==='guest')sendInput()}
+// touch pad
+const pad=$('pad'),arrows=pad.querySelectorAll('div');let padId=null;
+function padAt(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  let dx=0,dy=0;if(Math.hypot(x,y)>14){if(Math.abs(x)>Math.abs(y))dx=Math.sign(x);else dy=Math.sign(y)}
+  arrows.forEach((a,i)=>a.classList.toggle('on',(i===0&&dy<0)||(i===1&&dx<0)||(i===2&&dx>0)||(i===3&&dy>0)));setDir(0,dx,dy)}
+pad.addEventListener("pointerdown",e=>{padId=e.pointerId;try{pad.setPointerCapture(e.pointerId)}catch(_){}padAt(e);e.preventDefault()});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)padAt(e)});
+const padUp=e=>{if(e.pointerId!==padId)return;padId=null;arrows.forEach(a=>a.classList.remove('on'));setDir(0,0,0)};
+pad.addEventListener('pointerup',padUp);pad.addEventListener('pointercancel',padUp);
+const bb=$('bombBtn');bb.addEventListener('pointerdown',e=>{e.preventDefault();bb.classList.add('on');press(0)});
+['pointerup','pointercancel','pointerleave'].forEach(t=>bb.addEventListener(t,()=>bb.classList.remove('on')));
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- sound ---------- */
+let AC=null;
+function sfx(k){try{if(MODE==='guest'&&!k.startsWith('g'))return;AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+  const P={put:[300,200,.08,'square',.05],boom:[120,40,.35,'sawtooth',.12],item:[660,990,.15,'triangle',.1],trap:[500,250,.3,'sine',.12],free:[400,900,.25,'triangle',.1],fall:[200,90,.12,'square',.05],out:[300,80,.5,'square',.06],go:[520,780,.25,'triangle',.1]}[k.replace(/^g/,'')];
+  if(!P)return;o.type=P[3];o.frequency.setValueAtTime(P[0],t);o.frequency.exponentialRampToValueAtTime(P[1],t+P[2]);g.gain.setValueAtTime(P[4],t);g.gain.exponentialRampToValueAtTime(0.001,t+P[2]);o.start(t);o.stop(t+P[2]+.02)}catch(e){}}
+
+/* ---------- screens ---------- */
+const ov=$('ov');
+function show(html){ov.innerHTML=`<div class="card">${html}</div>`;ov.classList.remove('hide')}
+function hideOv(){ov.classList.add('hide');ov.innerHTML=''}
+const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}" alt="">`;
+function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none';
+  show(`<h1>狗狗炸彈大作戰</h1>
+  <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
+  <ul class="how"><li>放炸彈炸開木箱，箱子裡可能有道具：💣 多一顆炸彈、🔥 火力變長、👟 跑更快</li>
+  <li>被炸到會被泡泡包住，<b style="font-weight:400;color:#e5484d">連按炸彈鍵</b>可以逃出來</li>
+  <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
+  <li>留到最後的人獲勝！</li></ul>
+  <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
+  <button class="b" id="m1">一個人玩（對電腦）</button>
+  <button class="b blue" id="m3">兩支手機連線對戰</button>
+  ${isTouch?'':'<button class="b green" id="m2">同一台電腦兩人玩</button>'}</div>
+  <p class="st">炸彈圖示之後會換成你給的圖</p>`);
+  $('m1').onclick=()=>{MODE='solo';humanSlots=1;mySlots=[0];pickScreen(0,[],ch=>{startLocal([ch])})};
+  if($('m2'))$('m2').onclick=()=>{MODE='local2';humanSlots=2;mySlots=[0,1];pickScreen(0,[],a=>pickScreen(1,[a],b=>startLocal([a,b])))};
+  $('m3').onclick=netMenu;
+}
+function pickScreen(who,taken,cb,title){
+  let sel=CH.findIndex((c,i)=>!taken.includes(i));
+  const lab=title||(MODE==='local2'?(who===0?'1P 選角色（WASD + 空白鍵）':'2P 選角色（方向鍵 + Enter）'):'選你的角色');
+  show(`<h2>${lab}</h2><div class="pick">${CH.map((c,i)=>`<button class="pk${c.head?' head':''}" data-i="${i}" style="--c:${c.c}" ${taken.includes(i)?'disabled':''}>${imgTag(c)}${c.name}${taken.includes(i)?'<small>已被選走</small>':''}</button>`).join('')}</div>
+  <div class="btns"><button class="b" id="ok">就是他！</button><button class="b alt" id="back">返回</button></div>`);
+  const upd=()=>ov.querySelectorAll('.pk').forEach(b=>b.classList.toggle('sel',+b.dataset.i===sel));upd();
+  ov.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;upd()});
+  $('ok').onclick=()=>cb(sel);$('back').onclick=menu;
+}
+function arrange(humans){ // humans: chosen characters for slots 0..n-1; fill rest with AI
+  const rest=[0,1,2,3].filter(c=>!humans.includes(c));
+  // put the two humans in opposite corners
+  slotChars=[...humans,...rest];
+}
+function startLocal(humans){$('keys').textContent=MODE==='local2'?'1P：WASD 移動、空白鍵放炸彈 · 2P：方向鍵移動、Enter 放炸彈':'方向鍵 / WASD 移動 · 空白鍵 放炸彈';arrange(humans);humanSlots=humans.length;G=newGame();held[0]=[];held[1]=[];inp.forEach(i=>{i.dx=i.dy=0});hideOv();resize();$('quit').style.display='block';hudKey=''}
+function showResult(){if(!G)return;
+  const w=G.winner,c=w>=0?CH[G.ps[w].ch]:null;
+  let title='平手！';if(c){title=mySlots.includes(w)?(MODE==='local2'?`${w===0?'1P':'2P'} ${c.name} 贏了！`:'你贏了！🎉'):`${c.name} 贏了！`}
+  const tal=`<div class="tally">${CH.map((c,i)=>`<span>${c.name} ${tally[i]} 勝</span>`).join('')}</div>`;
+  if(MODE==='host')sendState(true);
+  if(MODE==='guest'){show(`<h2>${title}</h2><div class="big">${c?imgTag(c):''}</div>${tal}<div class="st">等房主開始下一局…</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);$('bm').onclick=menu;return}
+  show(`<h2>${title}</h2><div class="big">${c?imgTag(c):''}</div>${tal}<div class="btns"><button class="b" id="again">再玩一次</button><button class="b alt" id="bm">回主選單</button></div>`);
+  $('again').onclick=()=>{if(MODE==='host'){hostStart()}else startLocal(slotChars.slice(0,humanSlots))};$('bm').onclick=menu;
+}
+$('quit').onclick=()=>{if(confirm('要離開這一局嗎？'))menu()};
+
+/* ---------- phone-to-phone (PeerJS) ---------- */
+const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,guestCh=-1,lastSend=0,netTimer=0;
+function stopNet(){try{if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;clearTimeout(netTimer)}
+function netMenu(){
+  if(typeof window.Peer!=='function'){show(`<h2>連線功能載入失敗</h2><p>請確認網路正常後重新整理頁面。</p><div class="btns"><button class="b alt" id="bm">返回</button></div>`);$('bm').onclick=menu;return}
+  show(`<h2>兩支手機連線對戰</h2><p>一個人建立房間，另一個人輸入房間號加入。<br>另外兩個角色由電腦控制。</p>
+  <div class="btns" style="flex-direction:column;align-items:stretch;max-width:260px;margin:14px auto 0"><button class="b" id="mk">建立房間</button><button class="b blue" id="jn">加入房間</button><button class="b alt" id="bm">返回</button></div>`);
+  $('mk').onclick=()=>{MODE='host';pickScreen(0,[],ch=>{hostCh=ch;createRoom(0)},'選你的角色')};
+  $('jn').onclick=joinScreen;$('bm').onclick=menu;
+}
+function createRoom(tries){stopNet();MODE='host';mySlots=[0];guestCh=-1;code=String(1000+Math.floor(Math.random()*9000));
+  show(`<h2>建立房間中…</h2><div class="st">請稍等</div>`);
+  peer=new Peer(PFX+code);
+  peer.on('open',()=>lobbyHost());
+  peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return}conn=c;
+    c.on('open',()=>{c.send({t:'hello',hostCh})});c.on('data',onHostData);c.on('close',()=>{if(conn===c){conn=null;if(G){G=null;hud()}show(`<h2>朋友離開了</h2><div class="btns"><button class="b" id="re">重新等待</button><button class="b alt" id="bm">回主選單</button></div>`);$('re').onclick=()=>{guestCh=-1;lobbyHost()};$('bm').onclick=menu}})});
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&!conn)netFail(e)});
+}
+function lobbyHost(){const c=CH[hostCh],g=guestCh>=0?CH[guestCh]:null;
+  show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「兩支手機連線對戰 → 加入房間」，輸入這 4 個數字。</p>
+  <div class="team">${imgTag(c)}${g?imgTag(g):'<span style="align-self:center;color:#9a8678">等朋友加入…</span>'}</div>
+  <div class="st">${g?`朋友選了 ${g.name}`:conn?'朋友已連上，正在選角色…':'等待中…'}</div>
+  <div class="btns"><button class="b" id="go" ${g?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
+  $('go').onclick=hostStart;$('bm').onclick=menu}
+function onHostData(d){if(!d||typeof d!=='object')return;
+  if(d.t==='pick'&&d.ch!==hostCh&&d.ch>=0&&d.ch<4){guestCh=d.ch;if(!G||G.phase==='end')lobbyHost()}
+  if(d.t==='in'&&G){const i=inp[1];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));if(typeof d.bp==='number')i.bp=d.bp}}
+function hostStart(){if(!conn||guestCh<0)return;slotChars=[hostCh,guestCh,...[0,1,2,3].filter(c=>c!==hostCh&&c!==guestCh)];humanSlots=2;mySlots=[0];
+  G=newGame();inp.forEach(i=>{i.dx=i.dy=0});inp[1].bp=0;G.ps[1].bpLast=0;held[0]=[];hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
+function sendState(force){if(!conn||!conn.open||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
+  const s={t:'st',sc:slotChars,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,
+    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2)]),
+    b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2)]),f:[],it:[]};
+  if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
+  for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2)]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
+  try{conn.send(s)}catch(e){}}
+function joinScreen(){MODE='guest';
+  show(`<h2>加入房間</h2><p>輸入朋友手機上的 4 位數房間號</p><input class="inp" id="cd" inputmode="numeric" maxlength="4" autocomplete="off">
+  <div class="btns"><button class="b" id="ok">加入</button><button class="b alt" id="bm">返回</button></div><div class="st" id="msg"></div>`);
+  const i=$('cd');setTimeout(()=>i.focus(),50);i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,4)};
+  $('ok').onclick=()=>{if(i.value.length===4)joinRoom(i.value);else $('msg').textContent='請輸入 4 個數字'};$('bm').onclick=menu}
+function joinRoom(c){stopNet();MODE='guest';code=c;mySlots=[1];
+  show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}</div>`);
+  peer=new Peer();let done=false;
+  netTimer=setTimeout(()=>{if(!done)netFail({type:'peer-unavailable'})},12000);
+  peer.on('open',()=>{conn=peer.connect(PFX+c,{serialization:'json',reliable:true});
+    conn.on('open',()=>{done=true;clearTimeout(netTimer)});conn.on('data',onGuestData);
+    conn.on('close',()=>{if(MODE!=='guest')return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})});
+  peer.on('error',e=>{done=true;netFail(e)});
+}
+function netFail(e){const nf=e&&e.type==='peer-unavailable';stopNet();
+  show(`<h2>${nf?'找不到房間':'連線失敗'}</h2><p>${nf?'請確認房間號，並確認朋友已經建立房間、停在房間畫面。':'請確認網路正常，再試一次。'}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
+let gTarget=null;
+function onGuestData(d){if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){hostCh=d.hostCh;pickScreen(1,[hostCh],ch=>{guestCh=ch;conn.send({t:'pick',ch});show(`<h2>等房主開始…</h2><div class="team">${imgTag(CH[hostCh])}${imgTag(CH[ch])}</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);$('bm').onclick=menu},'選你的角色');return}
+  if(d.t==='st'){
+    const fresh=!G||G.phase==='end'&&d.ph!=='end';
+    if(fresh){slotChars=d.sc;humanSlots=2;G=newGame();G.bombs=[];hideOv();resize();$('quit').style.display='block';hudKey='';inp[1].bp=0;held[0]=[];
+      G.ps.forEach((p,i)=>{p.x=d.p[i][0];p.y=d.p[i][1]})}
+    if(d.m)for(let j=0;j<W*H;j++)G.map[j]=+d.m[j];
+    const prevPh=G.phase,wasB=G.bombs.length;
+    G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
+    d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
+      if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];p.face=a[8];p.moving=!!a[9];p.inv=a[10]});
+    if(d.b.length>wasB)sfx('gput');
+    G.bombs=d.b.map(b=>({x:b[0],y:b[1],t:b[2],pass:new Set()}));
+    const hadFire=G.fdir.some(v=>v);G.fdir.fill(0);G.fires.fill(0);d.f.forEach(([j,dir,t])=>{G.fdir[j]=dir;G.fires[j]=t});if(!hadFire&&d.f.length)sfx('gboom');
+    G.items.fill(-1);d.it.forEach(([j,t])=>G.items[j]=t);
+    if(prevPh==='count'&&d.ph==='play')sfx('ggo');
+    if(prevPh!=='end'&&d.ph==='end')setTimeout(showResult,900);
+  }}
+let lastIn=0;
+function sendInput(){if(!conn||!conn.open)return;const i=inp[1];try{conn.send({t:'in',dx:i.dx,dy:i.dy,bp:i.bp})}catch(e){}lastIn=performance.now()}
+
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(MODE==='guest'){if(G){G.ps.forEach(p=>{if(p.tx_!==undefined){p.x+=(p.tx_-p.x)*Math.min(1,dt*18);p.y+=(p.ty_-p.y)*Math.min(1,dt*18)}});if(now-lastIn>150)sendInput()}}
+  else{acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}if(MODE==='host')sendState(false)}
+  draw(now);hud();requestAnimationFrame(frame)}
+resize();menu();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
