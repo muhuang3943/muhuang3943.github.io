@@ -343,11 +343,8 @@ function throwBomb(p,b){const [dx,dy]=p.dir||[p.face||1,0],free=(X,Y)=>inB(X,Y)&
   // the map wraps round: past the left edge it comes in from the right (and top <-> bottom)
   const len=dx?W:H,bx=b.x,by=b.y,at=k=>[((bx+dx*k)%W+W)%W,((by+dy*k)%H+H)%H];
   let to=null,kk=0;for(const k of [...Array(len-1).keys()].map(i=>i+1).sort((a,c)=>(a<THROW)-(c<THROW)||(a<THROW?c-a:a-c))){const [X,Y]=at(k);if(free(X,Y)){to=[X,Y];kk=k;break}}
-  if(!to)return;const now=performance.now(),ox=b.x,oy=b.y;b.th={fx:ox,fy:oy,dx,dy,k:kk,t0:now};b.x=to[0];b.y=to[1];b.pass=new Set();b.t=Math.max(b.t,0.4);sfx('put');
-  // 你還能放幾顆氣球，就一顆接一顆再飛出去幾顆，落在後面的空地
-  let extra=p.max-G.bombs.filter(q=>q.owner===p.id).length,k=kk,i=1;
-  while(extra>0){k++;if(k%len===0)break;const [X,Y]=at(k);if(!free(X,Y))continue;
-    G.bombs.push({x:X,y:Y,t:FUSE+i*0.12,r:p.range,owner:p.id,pass:new Set(),th:{fx:ox,fy:oy,dx,dy,k,t0:now+i*120}});extra--;i++}}
+  if(!to)return false;const now=performance.now(),ox=b.x,oy=b.y;b.th={fx:ox,fy:oy,dx,dy,k:kk,t0:now};b.x=to[0];b.y=to[1];b.pass=new Set();b.t=Math.max(b.t,0.4);sfx('put');
+  p.thrC=ox+','+oy}
 // 藍色鞋子：走去碰氣球，氣球會往前滑，碰到障礙物（牆、箱子、氣球、人）才停
 const KICK_SPD=9;
 function tryKick(p,I){const dx=I.dx|0,dy=I.dy|0;if(!p.kick||p.trap>0||p.fly||(!dx===!dy))return;
@@ -358,7 +355,9 @@ const slideFree=(X,Y)=>inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y)&&!G.ps.some(q=>q.al
 function slideBombs(dt){for(const b of G.bombs){if(!b.sl)continue;b.sl.p+=dt*KICK_SPD;
   while(b.sl&&b.sl.p>=1){if(slideFree(b.x+b.sl.dx,b.y+b.sl.dy)){b.x+=b.sl.dx;b.y+=b.sl.dy;b.sl.p-=1;b.pass=new Set()}else b.sl=null}
   if(b.sl&&!slideFree(b.x+b.sl.dx,b.y+b.sl.dy))b.sl=null}}
-function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}} 
+function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}}
+  // 按一下丟一顆：剛在這格丟過，再按就再放一顆、馬上丟出去（走開這格就恢復正常放氣球）
+  if(p.thrC===x+','+y&&!G.map[y*W+x]&&G.bombs.filter(b=>b.owner===p.id).length<p.max){const nb={x,y,t:FUSE,r:p.range,owner:p.id,pass:new Set([p.id])};G.bombs.push(nb);if(throwBomb(p,nb)===false)G.bombs.splice(G.bombs.indexOf(nb),1);return} 
   if(G.map[y*W+x]||bombAt(x,y))return; // 誰的氣球都可以：站在上面就能丟
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
   const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
@@ -392,7 +391,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
       if(p.trap>0)netMove(p,I,speedOf(p)*0.22*dt);
       else if(p.inv<=0)kill(p)
     }else{netMove(p,I,speedOf(p)*dt);tryPush(p,I,dt);tryKick(p,I);if(pressed)placeBomb(p)}
-    const [x,y]=cellOf(p),j=y*W+x;
+    const [x,y]=cellOf(p),j=y*W+x;if(p.thrC&&p.thrC!==x+','+y)p.thrC=null;
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
       G.items[j]=-1;if(t===0)p.max=Math.min(15,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===7)p.kick=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
   }
@@ -778,7 +777,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('kick',18)} 藍色鞋子（走去碰氣球，就能把氣球往前踢，碰到障礙物才停）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
-  <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地；飛出地圖邊邊會從另一邊飛進來；你還能放幾顆氣球，就會一顆接一顆再多飛出去幾顆）</li>
+  <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地；飛出地圖邊邊會從另一邊飛進來；丟完不要走開，再按一下就再丟一顆，按幾下丟幾顆）</li>
   <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
