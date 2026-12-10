@@ -394,7 +394,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
     }else{netMove(p,I,speedOf(p)*dt);tryPush(p,I,dt);tryKick(p,I);if(pressed)placeBomb(p)}
     const [x,y]=cellOf(p),j=y*W+x;
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
-      G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===7)p.kick=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
+      G.items[j]=-1;if(t===0)p.max=Math.min(15,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===7)p.kick=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
   }
   slideBombs(dt);
   for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
