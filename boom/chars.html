@@ -8,22 +8,25 @@ button,input,select,textarea{font-family:inherit}
 body{margin:0;min-height:100vh;background:linear-gradient(#bfe9ff,#e9f7ff);font:16px/1.5 "HuninnLocal","Huninn","Noto Sans TC",sans-serif;color:#3a2a20;padding:20px 14px 40px}
 h1{font-weight:400;font-size:32px;text-align:center;margin:0 0 4px}
 p.sub{text-align:center;margin:0 0 20px;font:14px "HuninnLocal","Huninn","Noto Sans TC",sans-serif;color:#6a5a50}
-.grid{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.grid{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .card{background:#fff8ec;border-radius:22px;padding:14px 10px 16px;text-align:center;box-shadow:0 5px 0 rgba(0,0,0,.12)}
 .card img{width:100%;max-width:220px;height:240px;object-fit:contain;display:block;margin:0 auto;animation:bob 1.6s ease-in-out infinite}
-.card:nth-child(2) img{animation-delay:-.8s}
+.card:nth-child(2) img{animation-delay:-.4s}.card:nth-child(3) img{animation-delay:-.8s}.card:nth-child(4) img{animation-delay:-1.2s}
+.card.head img{width:min(170px,82%);height:auto;aspect-ratio:1;margin:30px auto;border-radius:50%;border:5px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .card b{display:block;font-size:24px;font-weight:400;margin-top:4px}
 .card small{display:block;font:13px/1.5 "HuninnLocal","Huninn","Noto Sans TC",sans-serif;color:#7a6658}
 @keyframes bob{50%{transform:translateY(-5px)}}
 </style></head><body>
 <h1>Q版角色</h1>
-<p class="sub">狗狗兩隻（用你給的圖）· 人物之後再畫</p>
+<p class="sub">一家四口（用你給的圖）</p>
 <div class="grid" id="g"></div>
 <script>
 const C=[
+ {name:'我',img:'img/me.png',desc:'戴眼鏡、綁頭髮',head:1},
+ {name:'先生',img:'img/husband.png',desc:'戴墨鏡、油頭',head:1},
  {name:'黃蘿蔔',img:'img/dog1.png',desc:'奶茶色，長長的卷耳朵，戴粉紅色黃愛心圍兜'},
  {name:'黃蕃薯',img:'img/dog2.png',desc:'灰咖啡色，毛蓬蓬的，戴藍色橘愛心圍兜'}
 ];
-document.getElementById('g').innerHTML=C.map(o=>`<div class="card"><img src="${o.img}" alt="${o.name}"><b>${o.name}</b><small>${o.desc}</small></div>`).join('');
+document.getElementById('g').innerHTML=C.map(o=>`<div class="card${o.head?' head':''}"><img src="${o.img}" alt="${o.name}"><b>${o.name}</b><small>${o.desc}</small></div>`).join('');
 </script>
 </body></html>
