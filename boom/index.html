@@ -129,7 +129,8 @@ const cv=$('cv'),cx=cv.getContext('2d');
 const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
 let deferredInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+// phones/tablets only: a touchscreen laptop still has a mouse or touchpad, so it gets the keyboard layout (and the two-player mode)
+const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&!matchMedia('(any-pointer:fine)').matches);
 if(isTouch)document.body.classList.add('touch');
 
 /* ---------- state ---------- */
@@ -328,7 +329,8 @@ let T=32,DPR=1;const PADT=0.55; // extra room above the top row so tall sprites 
 let CW=0,CHt=0,camX=0,camY=0,camG=null;
 const MINT=30; // on phones, never shrink tiles below this: the view follows your character instead
 function resize(){
-  document.body.classList.toggle('land',isTouch&&innerWidth>innerHeight);
+  const tl=isTouch&&MODE!=='local2'; // two players on one keyboard: no on-screen buttons
+  document.body.classList.toggle('touch',tl);document.body.classList.toggle('land',tl&&innerWidth>innerHeight);
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
   T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));
   if(isTouch&&MODE!=='local2'&&T<MINT)T=MINT;
@@ -487,7 +489,7 @@ const ov=$('ov');
 function show(html){ov.innerHTML=`<div class="card">${html}</div>`;ov.classList.remove('hide')}
 function hideOv(){ov.classList.add('hide');ov.innerHTML=''}
 const imgTag=(c,cls='')=>`<img src="${c.img}" class="${c.head?'head ':''}${cls}" alt="">`;
-function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none';
+function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.display='none';
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
   <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
@@ -499,7 +501,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
   <button class="b" id="m1">一個人玩（對電腦）</button>
   <button class="b blue" id="m3">連線對戰（2～4 人）</button>
-  ${isTouch?'':'<button class="b green" id="m2">同一台電腦兩人玩</button>'}</div>
+  ${!isTouch||Math.min(screen.width,screen.height)>=700?'<button class="b green" id="m2">同一台電腦兩人玩<small style="display:block;font-size:13px">一人用 WASD、一人用方向鍵</small></button>':''}</div>
   ${standalone?'':'<button class="b alt" id="inst" style="margin-top:12px">📲 把遊戲裝到手機主畫面</button>'}
 `);
   if($('inst'))$('inst').onclick=installHelp;
