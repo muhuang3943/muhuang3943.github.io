@@ -118,7 +118,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 (()=>{
 'use strict';
 /* ---------- settings ---------- */
-const W=15,H=13,ROUND=180,FUSE=2.5,FIRE=0.45,FADE=0.15,TRAP=4,MASH=7,BASE_SPD=3.3,SPD_UP=0.45;
+const W=15,H=13,ROUND=180,FUSE=2.5,FIRE=0.45,FADE=0.15,TRAP=4,MASH=7,BASE_SPD=3.7,SPD_UP=0.45;
 const CH=[
   {name:'麻咪',img:'img/me.png',head:1,c:'#f5a623'},
   {name:'爸比',img:'img/husband.png',head:1,c:'#4caf74'},
@@ -263,20 +263,26 @@ const mate=(a,b)=>G.teams&&a.team===b.team; // same side in 2 vs 2
 const foe=(a,b)=>a.id!==b.id&&!mate(a,b);
 
 function move(p,dx,dy,d){
-  if(!dx&&!dy){p.moving=false;return}
-  p.moving=true;if(dx)p.face=dx;
+  if(!dx&&!dy){p.moving=false;p.idle=(p.idle||0)+d;if(p.idle>0.6)p.lastMv=0;return}
+  p.moving=true;p.idle=0;if(dx)p.face=dx;
   const H_=!!dx,dir=dx||dy;
   let along=H_?'x':'y',perp=H_?'y':'x';
   const c=Math.floor(p[perp]),off=p[perp]-(c+.5),ca=Math.floor(p[along]);
   const cellFree=(a,q)=>H_?!blocked(a,q,p):!blocked(q,a,p);
-  if(Math.abs(off)>0.01){
-    let t=c;
-    if(!cellFree(ca+dir,c)){const alt=c+Math.sign(off);if(Math.abs(off)>0.18&&cellFree(ca+dir,alt)&&cellFree(ca,alt))t=alt}
+  // corner help: if the way ahead is blocked, slide into a nearby open lane.
+  // A lane you were already running toward counts from further away, so an early turn still works.
+  let t=c;
+  if(!cellFree(ca+dir,c)){let best=9;const lm=p.lastMv||0;
+    for(const alt of [c-1,c+1]){const dist=Math.abs(alt+.5-p[perp]),toward=lm&&lm[H_?1:0]===Math.sign(alt-c)&&lm[H_?0:1]===0;
+      if(dist<(toward?1.45:0.9)&&dist<best&&cellFree(ca+dir,alt)&&cellFree(ca,alt)){best=dist;t=alt}}}
+  if(t!==c||Math.abs(off)>0.01){
     const tc=t+.5,dd=tc-p[perp],st=Math.min(Math.abs(dd),d);
     p[perp]+=Math.sign(dd)*st;d-=st;
+    if(t!==c){p.lastMv=H_?[0,Math.sign(dd)]:[Math.sign(dd),0];p.face=H_?p.face:(Math.sign(dd)||p.face)}
     if(Math.abs(tc-p[perp])>0.01||d<=0)return;
     p[perp]=tc;
   }
+  p.lastMv=H_?[dir,0]:[0,dir];
   const q=Math.floor(p[perp]);let n=p[along]+dir*d;
   const front=dir>0?Math.floor(n+0.5-1e-6):Math.floor(n-0.5);
   if(front!==ca&&!cellFree(front,q))n=dir>0?front-0.5:front+1.5;
@@ -423,7 +429,7 @@ function resize(){
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
   T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));
   if(isTouch&&MODE!=='local2'&&T<MINT)T=MINT;
-  DPR=Math.min(3,window.devicePixelRatio||1);
+  DPR=Math.min(2,window.devicePixelRatio||1);
   CW=Math.min(aw,T*W);CHt=Math.min(ah,Math.round(T*(H+PADT)));
   cv.style.width=CW+'px';cv.style.height=CHt+'px';cv.width=Math.round(CW*DPR);cv.height=Math.round(CHt*DPR);camG=null;
 }
