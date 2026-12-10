@@ -38,7 +38,7 @@ body.touch #ctl{display:flex}
 #keys{flex:none;text-align:center;font-size:12px;color:#2f5a1f;padding-top:6px}
 body.touch #keys{display:none}
 #quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
-body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom:150px;width:36px;height:36px}
+body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom:118px;width:36px;height:36px}
 #ov{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(40,60,30,.35);z-index:10}
 #ov.hide{display:none}
 .card{background:var(--cream);border-radius:22px;padding:18px 16px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.18);max-height:100%;overflow:auto}
@@ -88,8 +88,8 @@ body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom
 /* ---------- settings ---------- */
 const W=11,H=13,ROUND=150,FUSE=2.5,FIRE=0.45,TRAP=4,MASH=7,BASE_SPD=3.3,SPD_UP=0.45;
 const CH=[
-  {name:'我',img:'img/me.png',head:1,c:'#f5a623'},
-  {name:'先生',img:'img/husband.png',head:1,c:'#4caf74'},
+  {name:'女主人',img:'img/me.png',head:1,c:'#f5a623'},
+  {name:'男主人',img:'img/husband.png',head:1,c:'#4caf74'},
   {name:'黃蘿蔔',img:'img/dog1.png',c:'#ff7fa8'},
   {name:'黃蕃薯',img:'img/dog2.png',c:'#5f8fdc'}];
 const SHRINK=30,FALL_GAP=0.21;
@@ -271,17 +271,18 @@ function aiDecide(p,I){
 }
 
 /* ---------- drawing ---------- */
-let T=32,DPR=1;
+let T=32,DPR=1;const PADT=0.55; // extra room above the top row so tall sprites are not cut off
 function resize(){
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
-  T=Math.max(16,Math.floor(Math.min(aw/W,ah/H)));DPR=Math.min(3,window.devicePixelRatio||1);
-  cv.style.width=T*W+'px';cv.style.height=T*H+'px';cv.width=Math.round(T*W*DPR);cv.height=Math.round(T*H*DPR);
+  T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));DPR=Math.min(3,window.devicePixelRatio||1);
+  cv.style.width=T*W+'px';cv.style.height=T*(H+PADT)+'px';cv.width=Math.round(T*W*DPR);cv.height=Math.round(T*(H+PADT)*DPR);
 }
 addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
 const ITEM_ICON=['💣','🔥','👟'];
 function draw(now){
-  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W*T,H*T);
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W*T,(H+PADT)*T);cx.fillStyle='#8fca63';cx.fillRect(0,0,W*T,PADT*T);
+  cx.setTransform(DPR,0,0,DPR,0,T*PADT*DPR);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){cx.fillStyle=(x+y)%2?'#9ad370':'#a6dc7c';cx.fillRect(x*T,y*T,T,T)}
   if(!G)return;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,m=G.map[j],X=x*T,Y=y*T;
@@ -320,9 +321,17 @@ function draw(now){
       cx.strokeStyle='#e5484d';cx.lineWidth=T*.08;cx.beginPath();cx.arc(X,Y-T*.1,r+T*.08,-Math.PI/2,-Math.PI/2+k*Math.PI*2);cx.stroke();
       if(mySlots.includes(p.id)){cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.1;
         const txt=`連按炸彈鍵逃出 ${p.mash}/${MASH}`;cx.strokeText(txt,X,Y-T*1.15);cx.fillText(txt,X,Y-T*1.15)}}
-    if(mySlots.includes(p.id)&&p.alive&&(MODE==='local2'||MODE==='host'||MODE==='guest')){cx.font=`${T*.32}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
-      const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'我';let ty=Y-(c.head?T*.72:T*1.12)-bob;if(ty<T*.25)ty=Y+T*.62;cx.fillStyle=c.c;rr(X-T*.3,ty-T*.2,T*.6,T*.4,T*.15);cx.fill();cx.fillStyle='#fff';cx.fillText(lab,X,ty+T*.01)}
+    if(mySlots.includes(p.id)&&p.alive){const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'你';
+      const pul=1+Math.sin(now/180)*0.12;cx.strokeStyle='#fff';cx.lineWidth=T*.08;cx.beginPath();cx.ellipse(X,Y+T*.38,T*.46*pul,T*.16*pul,0,0,7);cx.stroke();
+      let ty=Y-(c.head?T*.86:T*1.25)-bob,down=true;if(ty<-T*.3){ty=Y+T*.8;down=false}
+      cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+      cx.fillStyle='#e5484d';rr(X-T*.34,ty-T*.22,T*.68,T*.44,T*.16);cx.fill();
+      cx.beginPath();if(down){cx.moveTo(X-T*.12,ty+T*.2);cx.lineTo(X+T*.12,ty+T*.2);cx.lineTo(X,ty+T*.38)}else{cx.moveTo(X-T*.12,ty-T*.2);cx.lineTo(X+T*.12,ty-T*.2);cx.lineTo(X,ty-T*.38)}cx.fill();
+      cx.fillStyle='#fff';cx.fillText(lab,X,ty+T*.01)}
     cx.globalAlpha=1}
+  // a bomb under a player would be hidden by the sprite: draw it again on top, a little see-through
+  for(const b of G.bombs)if(G.ps.some(p=>p.alive&&Math.floor(p.x)===b.x&&Math.floor(p.y)===b.y)){const X=b.x*T+T/2,Y=b.y*T+T*.62,r=T*.24;cx.globalAlpha=.85;
+    cx.fillStyle='#34405e';cx.beginPath();cx.arc(X,Y,r,0,7);cx.fill();cx.fillStyle=(now/90|0)%2?'#ffd25a':'#ff5a2a';cx.beginPath();cx.arc(X+r*.8,Y-r*.9,T*.07,0,7);cx.fill();cx.globalAlpha=1}
   if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${T*.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
     const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,W*T/2,H*T/2);cx.fillText(s,W*T/2,H*T/2)}
   if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W*T,H*T);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
@@ -334,7 +343,7 @@ let hudKey='';
 function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
   const key=G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
-    const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'我'):p.ai?'電腦':'朋友';
+    const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):p.ai?'電腦':'朋友';
       return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><b>${c.name}</b><i>💣${p.max} 🔥${p.range} 👟${p.spd}</i></div>`};
     $('hud').innerHTML=chip(G.ps[0])+chip(G.ps[2])+`<div id="timer"><small>剩下</small><span id="tm"></span></div>`+chip(G.ps[3])+chip(G.ps[1])}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
@@ -364,6 +373,9 @@ pad.addEventListener('pointerup',padUp);pad.addEventListener('pointercancel',pad
 const bb=$('bombBtn');bb.addEventListener('pointerdown',e=>{e.preventDefault();bb.classList.add('on');press(0)});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>bb.addEventListener(t,()=>bb.classList.remove('on')));
 document.addEventListener('contextmenu',e=>e.preventDefault());
+['gesturestart','gesturechange','gestureend','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+['stage','ctl','hud'].forEach(id=>$(id).addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false}));
+let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<350&&e.cancelable&&!(e.target.closest&&e.target.closest('input,#ov')))e.preventDefault();lastTouch=n},{passive:false});
 
 /* ---------- sound ---------- */
 let AC=null;
@@ -416,7 +428,7 @@ function showResult(){if(!G)return;
   show(`<h2>${title}</h2><div class="big">${c?imgTag(c):''}</div>${tal}<div class="btns"><button class="b" id="again">再玩一次</button><button class="b alt" id="bm">回主選單</button></div>`);
   $('again').onclick=()=>{if(MODE==='host'){hostStart()}else startLocal(slotChars.slice(0,humanSlots))};$('bm').onclick=menu;
 }
-$('quit').onclick=()=>{if(confirm('要離開這一局嗎？'))menu()};
+$('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？'))menu()});
 
 /* ---------- phone-to-phone (PeerJS) ---------- */
 const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,guestCh=-1,lastSend=0,netTimer=0;
