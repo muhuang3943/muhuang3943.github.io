@@ -143,7 +143,7 @@ let slotTeams=[0,1,0,1];   // team per slot in 2 vs 2 (0 粉紅隊, 1 藍隊)
 const TEAM_NAME=['粉紅隊','藍隊'],TEAM_COL=[2,3];
 // rules: classic = mash to escape; ko = one hit and you're out; save (2 vs 2 only) = only a teammate can free you
 let ruleMode='classic';
-const RULE_NAME={classic:'經典',ko:'一擊出局',save:'隊友救援'},SAVE_TRAP=6;
+const RULE_NAME={classic:'經典',ko:'一擊出局',save:'隊友救援'},SAVE_TRAP=6,SAVE_ROUND=90; // 隊友救援 is a 1:30 timed round
 const trapTime=()=>G&&G.rule==='save'?SAVE_TRAP:TRAP;
 function fillTeams(hum){const t=[...hum],n=[0,0];hum.forEach(x=>n[x]++);while(t.length<4){const k=n[0]<=n[1]?0:1;t.push(k);n[k]++}return t}
 let tally=[0,0,0,0];       // wins per character this session
@@ -161,7 +161,7 @@ function newGame(){
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
     aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0}));
   return{map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
-    teams:teamMode,rule:ruleMode==='save'&&!teamMode?'classic':ruleMode,wteam:-1,col:teamMode?slotTeams.slice(0,4).map(t=>TEAM_COL[t]):shuffle([0,1,2,3]),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
+    teams:teamMode,rule:ruleMode==='save'&&!teamMode?'classic':ruleMode,wteam:-1,col:teamMode?slotTeams.slice(0,4).map(t=>TEAM_COL[t]):shuffle([0,1,2,3]),time:teamMode&&ruleMode==='save'?SAVE_ROUND:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
 
 /* ---------- helpers ---------- */
@@ -220,7 +220,8 @@ function step(dt){
   if(G.phase==='count'){G.cd-=dt;if(G.cd<=0){G.phase='play';G.ps.forEach(p=>p.bpLast=inp[p.id].bp);sfx('go')}return}
   if(G.phase==='end'){return}
   G.time-=dt;
-  if(G.time<SHRINK&&G.fallI<SPIRAL.length){G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j/W)|0;
+  if(G.rule!=='save'&&G.time<SHRINK&&G.fallI<SPIRAL.length){ // no falling walls in the timed 隊友救援 round
+G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j/W)|0;
     if(G.map[j]!==1){G.map[j]=1;G.items[j]=-1;G.hid[j]=-1;G.dirty=true;const b=bombAt(x,y);if(b)G.bombs.splice(G.bombs.indexOf(b),1);
       for(const p of G.ps){if(!p.alive)continue;const [a,c]=cellOf(p);if(a===x&&c===y)kill(p)}sfx('fall')}}}
   for(const p of G.ps){if(!p.alive)continue;
@@ -261,7 +262,7 @@ function danger(extra){
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
   for(let j=0;j<W*H;j++)if(G.fires[j]>0)D[j]=Math.min(D[j],G.fires[j]-FIRE);
-  if(G.time<SHRINK+3)for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+16);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t)}
+  if(G.rule!=='save'&&G.time<SHRINK+3)for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+16);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t)}
   return D;
 }
 function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passable in time
@@ -421,7 +422,7 @@ function draw(now,dt){
   for(const b of G.bombs)if(G.ps.some(p=>p.alive&&Math.floor(p.x)===b.x&&Math.floor(p.y)===b.y)){const X=b.x*T+T/2,Y=b.y*T+T*.62,r=T*.24;cx.globalAlpha=.85;
     balloon(b,X,Y,.6,.85);cx.globalAlpha=1}
   cx.setTransform(DPR,0,0,DPR,0,0);const MX=CW/2,MY=CHt/2;
-  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
+  if(G.phase==='play'&&G.rule!=='save'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
     const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
   if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,CW,CHt);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
     cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY);
@@ -517,7 +518,7 @@ function modeScreen(cb){
   <button class="b blue" id="tvt">2 對 2<small style="display:block;font-size:13px">粉紅隊對藍隊，隊友炸不到你，還能救隊友</small></button>
   <button class="b alt" id="back">返回</button></div>`);
   $('ffa').onclick=()=>{teamMode=false;ruleScreen(false,cb)};$('tvt').onclick=()=>{teamMode=true;ruleScreen(true,cb)};$('back').onclick=menu}
-const RULE_DESC={classic:'被包住時連按可以自己逃出來',ko:'被炸到就直接出局',save:'被包住不能自己逃，只能等隊友來救；時間到看死亡次數，少的那隊贏'};
+const RULE_DESC={classic:'被包住時連按可以自己逃出來',ko:'被炸到就直接出局',save:'一局 1 分半；被包住不能自己逃，隊友救到就復活（不限次數）；時間到死亡次數少的那隊贏'};
 const rulesFor=t=>t?['classic','ko','save']:['classic','ko'];
 function ruleScreen(team,cb){
   show(`<h2>${team?'2 對 2':'各自對戰'}：選規則</h2><div class="btns" style="flex-direction:column;align-items:stretch;max-width:320px;margin:14px auto 0">
