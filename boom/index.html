@@ -213,7 +213,9 @@ function paint(c,t,st,k){
 let SPR={},sprKey='';
 function sprite(kind){const L=LEVELS[G.lv],key=G.lv+'|'+T+'|'+DPR;if(key!==sprKey){SPR={};sprKey=key}
   if(!SPR[kind]){const cv=document.createElement('canvas');cv.width=cv.height=Math.ceil(T*DPR);const c=cv.getContext('2d');c.scale(DPR,DPR);
-    if(kind==='s')paint(c,T,L.soft,L.sc);else if(kind==='h2'&&L.hard2)paint(c,T,L.hard2,L.hc2);else paint(c,T,L.hard,L.hc);SPR[kind]=cv}
+    if(kind==='p'){paint(c,T,L.soft,L.sc);c.fillStyle='rgba(255,255,255,.88)';c.strokeStyle='rgba(90,60,30,.55)';c.lineWidth=T*.03;const m=T/2,a=T*.13,e=T*.1;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){c.beginPath();const tx=m+dx*(m-e),ty=m+dy*(m-e),bx=m+dx*(m-e-a),by=m+dy*(m-e-a);c.moveTo(tx,ty);c.lineTo(bx+dy*a,by+dx*a);c.lineTo(bx-dy*a,by-dx*a);c.closePath();c.fill();c.stroke()}}
+    else if(kind==='s')paint(c,T,L.soft,L.sc);else if(kind==='h2'&&L.hard2)paint(c,T,L.hard2,L.hc2);else paint(c,T,L.hard,L.hc);SPR[kind]=cv}
   return SPR[kind]}
 // small preview picture of a level for the map picker
 const THUMB={};
@@ -255,7 +257,8 @@ function newGame(lvForce){
   const safe=new Set();SPAWN.forEach(([x,y])=>{[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>safe.add((x+a)+','+(y+b)))});
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,ch=lay[y][x];
     if(ch==='#'||ch==='~'){map[i]=1;look[i]=ch==='~'?1:0}
-    else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;const r=Math.random();if(r<0.80)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:6}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
+    else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;if(LV.k!==LV.t&&Math.random()<0.14){map[i]=4;continue} // 二、三號地圖：有些箱子可以推
+      const r=Math.random();if(r<0.80)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:6}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
   // random corners every round; in 2 vs 2 teammates share a side (left/right or top/bottom)
   let sp;if(teamMode){const sides=Math.random()<.5?[[0,3],[2,1]]:[[0,2],[3,1]];if(Math.random()<.5)sides.reverse();sp=slotChars.map((_,s)=>sides[slotTeams[s]].shift())}
   else sp=shuffle([0,1,2,3]);
@@ -313,6 +316,14 @@ function blastCells(x,y,r,cb){ // cb(x,y,kind) kind:0 center,1 horiz,2 vert ; re
     if(!m&&G.reveal.includes(Y*W+X))m=3; // a box still breaking from another blast keeps blocking: no shooting through it
     if(cb(X,Y,dx?1:2,m)===false||m>=2)break}
 }
+function tryPush(p,I,dt){const dx=I.dx|0,dy=I.dy|0;
+  if(p.trap>0||p.fly||(!dx===!dy)){p.pushT=0;return}
+  const [x,y]=cellOf(p),fx=x+dx,fy=y+dy,tx=x+2*dx,ty=y+2*dy;
+  const off=dx?Math.abs(p.y-(y+.5)):Math.abs(p.x-(x+.5)),edge=dx?(p.x-(x+.5))*dx:(p.y-(y+.5))*dy;
+  if(!inB(fx,fy)||G.map[fy*W+fx]!==4||off>0.25||edge<-0.05){p.pushT=0;return}
+  p.pushT=(p.pushT||0)+dt;if(p.pushT<0.18)return;p.pushT=0;
+  const k=ty*W+tx;if(!inB(tx,ty)||G.map[k]||bombAt(tx,ty)||G.items[k]>=0||G.reveal.includes(k)||G.ps.some(q=>q.alive&&Math.floor(q.x)===tx&&Math.floor(q.y)===ty))return;
+  G.map[fy*W+fx]=0;G.map[k]=4;G.dirty=true;G.pushA={j:k,dx,dy,t0:performance.now()};sfx('put')}
 function placeBomb(p){const [x,y]=cellOf(p);if(G.map[y*W+x]||bombAt(x,y))return;
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
   const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
@@ -321,7 +332,7 @@ function explode(b){
   const i=G.bombs.indexOf(b);if(i<0)return;G.bombs.splice(i,1);sfx('boom');
   blastCells(b.x,b.y,b.r,(X,Y,k,m)=>{const j=Y*W+X;
     G.fires[j]=FIRE+FADE;G.fdir[j]|=(k===0?4:k===1?1:2);G.fown[j]=b.owner;
-    if(m===2){G.map[j]=0;G.dirty=true;G.reveal.push(j);return false}
+    if(m===2||m===4){G.map[j]=0;G.dirty=true;G.reveal.push(j);return false}
     if(G.items[j]>=0&&k!==0){G.items[j]=-1;return false}
     const o=bombAt(X,Y);if(o&&k!==0){explode(o);return false}
   });
@@ -345,7 +356,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
       p.trap-=dt;if(pressed&&p.inj>0){p.inj--;p.trap=0;p.inv=1.2;sfx('free')} // 針筒：自救一次
       if(p.trap>0)netMove(p,I,speedOf(p)*0.22*dt);
       else if(p.inv<=0)kill(p)
-    }else{netMove(p,I,speedOf(p)*dt);if(pressed)placeBomb(p)}
+    }else{netMove(p,I,speedOf(p)*dt);tryPush(p,I,dt);if(pressed)placeBomb(p)}
     const [x,y]=cellOf(p),j=y*W+x;
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
       G.items[j]=-1;if(t===0)p.max=Math.min(8,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=1;p.owl=0}sfx('item')}
@@ -394,7 +405,7 @@ function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passa
   return{dist,par};
 }
 function hitsFrom(x,y,r,self){let soft=0,n=0;
-  blastCells(x,y,r,(X,Y,k,m)=>{if(m===2)soft++;for(const q of G.ps)if(q.alive&&foe(q,self)){const [a,b]=cellOf(q);if(a===X&&b===Y)n+=q.trap>0?0:1}});return{soft,foe:n}}
+  blastCells(x,y,r,(X,Y,k,m)=>{if(m===2||m===4)soft++;for(const q of G.ps)if(q.alive&&foe(q,self)){const [a,b]=cellOf(q);if(a===X&&b===Y)n+=q.trap>0?0:1}});return{soft,foe:n}}
 function aiInput(p,dt){
   const I=inp[p.id];
   if(p.trap>0){if(p.inj>0){p.mashT-=dt;if(p.mashT<=0){p.mashT=9;I.bp++}}I.dx=I.dy=0;return I}
@@ -546,6 +557,7 @@ function draw(now,dt){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,m=G.map[j],X=x*T,Y=y*T;
     if(m===1)cx.drawImage(sprite(G.look[j]?'h2':'h'),X,Y,T,T);
     else if(m===2)cx.drawImage(sprite('s'),X,Y,T,T);
+    else if(m===4){const a=G.pushA&&G.pushA.j===j?Math.max(0,1-(now-G.pushA.t0)/140):0;cx.drawImage(sprite('p'),X-(a?G.pushA.dx*T*a:0),Y-(a?G.pushA.dy*T*a:0),T,T)}
     else if(G.items[j]>=0){const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
       const im=ICON_IMG[ITEM_KEYS[G.items[j]]],k=G.items[j]===0?.56:.5;if(im.complete)cx.drawImage(im,X+T/2-T*k/2,Y+T*.5-T*k/2*(G.items[j]===0?1.25:1)+b,T*k,T*k*(G.items[j]===0?1.25:1))}}
   // fire
@@ -715,6 +727,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
+  <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">2 對 2</b>：粉紅隊對藍隊</li>
   </ul>
@@ -903,7 +916,8 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     if(fresh){mySlots=[d.me];slotChars=d.sc;teamMode=!!d.md;if(d.ts)slotTeams=d.ts;humanSlots=4;G=newGame(d.lv|0);G.bombs=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';inp[d.me].bp=0;inp[d.me].dx=inp[d.me].dy=0;held[0]=[];
       G.ps.forEach((p,i)=>{p.x=d.p[i][0];p.y=d.p[i][1]})}
     if(d.ai)G.ps.forEach((p,i)=>{if(p.ai!==!!d.ai[i]){p.ai=!!d.ai[i];hudKey=''}});
-    if(d.m)for(let j=0;j<W*H;j++)G.map[j]=+d.m[j];
+    if(d.m){let to=-1,fr=-1;for(let j=0;j<W*H;j++){const v=+d.m[j];if(v===4&&G.map[j]===0)to=j;if(v===0&&G.map[j]===4)fr=j;G.map[j]=v}
+      if(to>=0&&fr>=0){const dx=(to%W)-(fr%W),dy=((to/W)|0)-((fr/W)|0);if(Math.abs(dx)+Math.abs(dy)===1)G.pushA={j:to,dx,dy,t0:performance.now()}}}
     const prevPh=G.phase,wasB=G.bombs.length;
     if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
