@@ -246,12 +246,14 @@ let humanSlots=1;          // how many slots are humans (rest AI)
 let teamMode=false;        // false: everyone for themselves; true: 2 vs 2
 let slotTeams=[0,1,0,1];
 let fillTo=4;              // computers fill the game up to this many players (0 = no computers)   // team per slot in 2 vs 2 (0 粉紅隊, 1 藍隊)
-const TEAM_NAME=['粉紅隊','藍隊'],TEAM_COL=[2,3];
+const TEAM_NAME=['粉紅隊','藍隊','黃隊','綠隊','紫隊','橘隊'],TEAM_COL=[2,3,0,1,4,5]; // pick a colour = pick your teammates
 // rules: classic = mash to escape; ko = one hit and you're out; save (2 vs 2 only) = only a teammate can free you
 // the one rule: blasts hit everyone (you, teammates, foes); in a bubble only a teammate's touch or a 針筒 saves you
 const trapTime=()=>TRAP;
 const totalOf=n=>fillTo?Math.max(fillTo,n):n;
-function fillTeams(hum,tot){tot=tot??totalOf(hum.length);const t=[...hum],n=[0,0];hum.forEach(x=>n[x]++);while(t.length<tot){const k=n[0]<=n[1]?0:1;t.push(k);n[k]++}return t}
+function fillTeams(hum,tot){tot=tot??totalOf(hum.length);const t=[...hum],n=[0,0,0,0,0,0];hum.forEach(x=>n[x]++);
+  const used=[...new Set(hum)];if(used.length<2&&t.length<tot)used.push(used[0]===0?1:0); // computers make a second team if everyone picked the same colour
+  while(t.length<tot){const k=used.reduce((a,b)=>n[b]<n[a]?b:a);t.push(k);n[k]++}return t}
 let tally=CH.map(()=>0);       // wins per character this session
 const inp=[0,1,2,3,4,5].map(()=>({dx:0,dy:0,bp:0,last:0}));
 
@@ -267,8 +269,10 @@ function newGame(lvForce){
     else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;if(LV.k!==LV.t&&Math.random()<0.14){map[i]=4;continue} // 二、三號地圖：有些箱子可以推
       const r=Math.random();if(r<0.80)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:6}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
   // random corners every round; in 2 vs 2 teammates share a side (left/right or top/bottom)
-  let sp;if(teamMode){const sides=NP>4?(Math.random()<.5?[[0,3,4],[2,1,5]]:[[0,3,5],[2,1,4]]):Math.random()<.5?[[0,3],[2,1]]:[[0,2],[3,1]];if(Math.random()<.5)sides.reverse();
-    const used=new Set();sp=slotChars.map((_,s)=>{let k=sides[slotTeams[s]].find(v=>!used.has(v));if(k==null)k=SPN.map((_,v)=>v).find(v=>!used.has(v));used.add(k);return k})} // a bigger team spills over to the other side
+  let sp;if(teamMode){ // walk round the edge of the map; each team gets spawns next to each other
+    let ring=NP>4?[0,4,2,1,5,3]:[0,2,1,3];const rot=Math.floor(Math.random()*ring.length);ring=[...ring.slice(rot),...ring.slice(0,rot)];if(Math.random()<.5)ring.reverse();
+    const cnt={};slotTeams.slice(0,NP).forEach(t=>cnt[t]=(cnt[t]||0)+1);const order=Object.keys(cnt).map(Number).sort((a,b)=>cnt[b]-cnt[a]||a-b);
+    const byTeam=order.flatMap(t=>slotChars.map((_,s)=>s).filter(s=>slotTeams[s]===t));sp=[];byTeam.forEach((s,i)=>sp[s]=ring[i])}
   else sp=shuffle(SPN.map((_,k)=>k)).slice(0,NP);
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
     aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,react:.2+Math.random()*.25}));
@@ -384,7 +388,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
       if(G.wteam>=0)G.ps.forEach(p=>{if(p.team===G.wteam)tally[p.ch]++});setTimeout(showResult,1100)}}
   else if(alive.length<=1||G.time<=0){G.time=Math.max(0,G.time);G.phase='end';G.winner=alive.length===1?alive[0].id:-1;if(alive.length===1)tally[alive[0].ch]++;setTimeout(showResult,1100)}
 }
-const teamDeaths=()=>[0,1].map(t=>G.ps.filter(p=>p.team===t).reduce((a,p)=>a+p.deaths,0));
+const teamDeaths=()=>[0,1,2,3,4,5].map(t=>G.ps.filter(p=>p.team===t).reduce((a,p)=>a+p.deaths,0));
 function netMove(p,I,d){if(p.net&&p.netPos&&!p.ai){p.moving=!!(I.dx||I.dy);if(I.dx)p.face=I.dx}else move(p,I.dx,I.dy,d)}
 function kill(p){p.alive=false;p.trap=0;p.dieT=performance.now();sfx('out')}
 
@@ -641,7 +645,8 @@ function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
   const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj,p.fly>0,p.slow,p.owl].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     // 2 vs 2: 粉紅隊 on the left, 藍隊 on the right
-    const L=G.teams?G.ps.filter(p=>p.team===0):G.ps.filter((p,i)=>i%2===0),Rt=G.teams?G.ps.filter(p=>p.team===1).reverse():G.ps.filter((p,i)=>i%2===1).reverse();
+    const TS=G.teams?[...G.ps].sort((a,b)=>a.team-b.team||a.id-b.id):null,half=Math.ceil(G.ps.length/2);
+    const L=G.teams?TS.slice(0,half):G.ps.filter((p,i)=>i%2===0),Rt=G.teams?TS.slice(half).reverse():G.ps.filter((p,i)=>i%2===1).reverse();
     $('hud').classList.toggle('many',G.ps.length>4);$('hud').style.gridTemplateColumns=`repeat(${Math.max(1,L.length)},minmax(0,1fr)) auto repeat(${Math.max(1,Rt.length)},minmax(0,1fr))`;
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):G.teams?(MODE==='local2'?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
       return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}</i></div></div>`};
@@ -747,7 +752,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();resize();$('quit').style.disp
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
   <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
-  <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：粉紅隊對藍隊</li>
+  <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
   <li>最多 6 個人一起玩，可以選要不要電腦補人</li>
   </ul>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
@@ -771,7 +776,7 @@ function modeScreen(cb){
   if(MODE==='solo'&&!fillTo)fillTo=4;
   show(`<h2>選擇模式</h2><p style="margin:4px 0 0">${RULE_TEXT}</p>${fillBtns(fillTo,true,MODE==='solo')}<div class="btns" style="flex-direction:column;align-items:stretch;max-width:300px;margin:6px auto 0">
   <button class="b" id="ffa">各自對戰<small style="display:block;font-size:13px">每個人各打各的，留到最後的人贏</small></button>
-  <button class="b blue" id="tvt">分隊對戰<small style="display:block;font-size:13px">粉紅隊對藍隊，被包住時隊友碰一下就能救你</small></button>
+  <button class="b blue" id="tvt">分隊對戰<small style="display:block;font-size:13px">同顏色是隊友，被包住時隊友碰一下就能救你</small></button>
   <button class="b alt" id="back">返回</button></div>`);
   ov.querySelectorAll('.fbtn').forEach(b=>b.onclick=()=>{fillTo=+b.dataset.f;modeScreen(cb)});
   $('ffa').onclick=()=>{teamMode=false;mapScreen(()=>cb(false),()=>modeScreen(cb))};$('tvt').onclick=()=>{teamMode=true;mapScreen(()=>cb(true),()=>modeScreen(cb))};$('back').onclick=menu}
@@ -872,15 +877,15 @@ const fillBtns=(fl,host,noZero)=>`<div class="seg">電腦：${host?FILL_OPT.filt
 const modeBtns=(md,host)=>`<div class="seg">${host?`<button class="sg${md?'':' on'}" id="mf">各自對戰</button><button class="sg${md?' on':''}" id="mt">分隊對戰</button>`:`<span class="sg on">${md?'分隊對戰':'各自對戰'}</span>`}</div>
   <div class="seg">地圖：${host?`<button class="sg on" id="mapb" style="--tc:#4a9fd8">${mapLabel(mapPick)} ›</button>`:`<span class="sg on" style="--tc:#4a9fd8">${mapLabel(lobbyMp)}</span>`}</div>
   <div class="st" style="margin:0 0 4px">${RULE_TEXT}</div>`;
-const teamBtns=my=>`<div class="seg">我要加入：${[0,1].map(t=>`<button class="sg tbtn${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
+const teamBtns=my=>`<div class="seg" style="flex-wrap:wrap">我要加入：${[0,1,2,3,4,5].map(t=>`<button class="sg tbtn${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
 function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,mp:mapPick,seats,my:g.tm,fl:fillTo})}catch(e){}})}
 function lobbyHost(){
   const seats=seatList(),ready=guests.filter(g=>g.ch>=0).length,waiting=guests.length-ready;
-  const tms=fillTeams(seats.map(s=>s.tm)),over=teamMode&&(!tms.includes(0)||!tms.includes(1));
+  const tms=fillTeams(seats.map(s=>s.tm)),over=teamMode&&new Set(tms).size<2;
   show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「連線對戰 → 加入房間」，輸入這 4 個數字。最多 5 位朋友。</p>
   ${modeBtns(teamMode,true)}${fillBtns(fillTo,true)}${teamMode?teamBtns(hostTeam):''}
   ${seatsHtml(seats,teamMode,fillTo)}
-  <div class="st">${!guests.length?'等朋友加入…':waiting?'有朋友還在選角色…':over?'<span style="color:#e5484d">兩隊都要有人，請有人換隊</span>':`${ready+1} 個人準備好了${totalOf(ready+1)>ready+1?`，電腦補到 ${totalOf(ready+1)} 人`:ready+1>=MAXP?'，滿 6 人！':''}`}</div>
+  <div class="st">${!guests.length?'等朋友加入…':waiting?'有朋友還在選角色…':over?'<span style="color:#e5484d">至少要有兩種顏色的隊伍，請有人換顏色</span>':`${ready+1} 個人準備好了${totalOf(ready+1)>ready+1?`，電腦補到 ${totalOf(ready+1)} 人`:ready+1>=MAXP?'，滿 6 人！':''}`}</div>
   <div class="btns"><button class="b" id="go" ${ready&&!waiting&&!over?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
   $('go').onclick=hostStart;$('bm').onclick=menu;
   $('mf').onclick=()=>{teamMode=false;lobbyHost()};$('mt').onclick=()=>{teamMode=true;lobbyHost()};
@@ -892,11 +897,11 @@ function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x
   if(d.t==='pick'){const ch=d.ch|0;if(ch<0||ch>=CH.length)return;
     if(takenChars().includes(ch)&&g.ch!==ch){try{c.send({t:'taken',taken:takenChars()})}catch(e){}return}
     g.ch=ch;try{c.send({t:'ok',ch})}catch(e){}if(inLobby())lobbyHost();else lobbyInfo();return}
-  if(d.t==='team'){const t=d.tm===1?1:0;if(t!==g.tm&&inLobby()){g.tm=t;lobbyHost()}else lobbyInfo();return}
+  if(d.t==='team'){const t=Math.max(0,Math.min(5,d.tm|0));if(t!==g.tm&&inLobby()){g.tm=t;lobbyHost()}else lobbyInfo();return}
   if(d.t==='in'&&G&&g.slot>=0&&!G.ps[g.slot].ai){const i=inp[g.slot];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));const p=G.ps[g.slot];if(G.phase==='play'&&p.alive&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>.4&&d.y>.4&&d.x<W-.4&&d.y<H-.4&&Math.hypot(d.x-p.x,d.y-p.y)<2&&(p.fly>0||!G.map[Math.floor(d.y)*W+Math.floor(d.x)]||Math.floor(d.x)===Math.floor(p.x)&&Math.floor(d.y)===Math.floor(p.y))){p.x=d.x;p.y=d.y;p.netPos=true}
     if(typeof d.bp==='number')i.bp=d.bp}}
 function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lobbyHost();return}
-  if(teamMode){const t=fillTeams([hostTeam,...ready.map(g=>g.tm)]);if(!t.includes(0)||!t.includes(1)){lobbyHost();return}}
+  if(teamMode){const t=fillTeams([hostTeam,...ready.map(g=>g.tm)]);if(new Set(t).size<2){lobbyHost();return}}
   guests.forEach(g=>g.slot=-1);ready.forEach((g,i)=>g.slot=i+1);
   const hum=[hostCh,...ready.map(g=>g.ch)];slotChars=[...hum,...shuffle(CH.map((_,i)=>i).filter(c=>!hum.includes(c))).slice(0,totalOf(hum.length)-hum.length)];humanSlots=hum.length;mySlots=[0];
   slotTeams=fillTeams([hostTeam,...ready.map(g=>g.tm)]);
