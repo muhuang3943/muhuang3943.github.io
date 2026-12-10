@@ -105,7 +105,7 @@ body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% - 18px);bottom
 <div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button></div>
 <div id="ctl">
   <div id="pad"><div style="left:50px;top:0">▲</div><div style="left:0;top:50px">◀</div><div style="left:100px;top:50px">▶</div><div style="left:50px;top:100px">▼</div></div>
-  <button id="bombBtn">放<br>氣球</button>
+  <button id="bombBtn" aria-label="放氣球"><svg viewBox="0 0 64 64" width="58" height="58" style="display:block;margin:4px auto 0"><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#fff"/></svg></button>
 </div>
 <div id="keys">方向鍵 / WASD 移動 · 空白鍵 放氣球</div>
 <div id="ov"></div>
@@ -482,7 +482,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none
   show(`<h1>愛的爆爆</h1>
   <div class="team">${CH.map(c=>imgTag(c)).join('')}</div>
   <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
-  <li>被炸到會被泡泡包住，${isTouch?'<b style="font-weight:400;color:#e5484d">連點畫面或「放氣球」按鈕</b>':'<b style="font-weight:400;color:#e5484d">連按空白鍵</b>'}，按滿 7 下就逃出來</li>
+  <li>被炸到會被泡泡包住，${isTouch?'<b style="font-weight:400;color:#e5484d">連點畫面或愛心按鈕</b>':'<b style="font-weight:400;color:#e5484d">連按空白鍵</b>'}，按滿 7 下就逃出來</li>
   <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
   <li><b style="font-weight:400">各自對戰</b>：每一局隨機分配氣球顏色，留到最後的人獲勝</li>
   <li><b style="font-weight:400">2 對 2</b>：粉紅隊對藍隊，隊友的氣球炸不到你；隊友被包住時，碰他一下就能救出來</li></ul>
@@ -682,7 +682,7 @@ function frame(now){
 // while you're stuck in a bubble the balloon button turns into a pulsing "連按！" button
 let mashOn=false;
 const myTrapped=()=>!!(G&&MODE!=='local2'&&G.phase==='play'&&G.ps[mySlots[0]]&&G.ps[mySlots[0]].alive&&G.ps[mySlots[0]].trap>0);
-function mashUi(){const on=myTrapped();if(on===mashOn)return;mashOn=on;bb.classList.toggle('mash',on);bb.innerHTML=on?'連按<br>！':'放<br>氣球'}
+function mashUi(){const on=myTrapped();if(on===mashOn)return;mashOn=on;bb.classList.toggle('mash',on)} // same heart, but red and pulsing
 // tapping anywhere on the map also counts while you're stuck
 $('stage').addEventListener('pointerdown',e=>{if(myTrapped()){e.preventDefault();press(0)}});
 resize();menu();requestAnimationFrame(frame);
