@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"HuninnLocal";src:url(../fonts/huninn.woff2) format("woff2");font-display:block}
+button,input,select,textarea{font-family:inherit}
 /* VOICE occasion: cute, bouncy, a little frantic
    IDEA a picture-book carrot patch on a sunny hill, two bunnies racing for the same carrot
    PICTURE the live field of soil holes, sprouts wiggling, tug rings in each bunny's colour
@@ -17,8 +19,8 @@
 :root{color-scheme:light;--grass:#86cf5e;--ink:#3a2a20;--car:#ff7a1a;--me:#ff79a8;--ai:#6f8fb8;--cream:#fff8ec}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:linear-gradient(#bfe9ff 0,#dff4ff 90px,var(--grass) 90px);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;padding:8px max(12px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom))}
-.num,h1,h2,.big{font-family:"Huninn","Noto Sans TC",sans-serif;font-weight:400}
+body{background:linear-gradient(#bfe9ff 0,#dff4ff 90px,var(--grass) 90px);color:var(--ink);font:16px/1.5 "HuninnLocal","Huninn","Noto Sans TC",sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;padding:8px max(12px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom))}
+.num,h1,h2,.big{font-family:"HuninnLocal","Huninn","Noto Sans TC",sans-serif;font-weight:400}
 header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;max-width:900px;width:100%;margin:0 auto}
 .pl{display:flex;align-items:center;gap:8px;background:var(--cream);border-radius:16px;padding:4px 12px 4px 4px;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .pl.r{flex-direction:row-reverse;padding:4px 4px 4px 12px;text-align:right}
@@ -39,7 +41,7 @@ header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,
 .hole.ready svg .plant{animation:wig .6s ease-in-out infinite alternate;transform-origin:50% 62%}
 .hole.tap svg .plant{animation:none;transform:translateY(-4%) scaleY(1.06)}
 @keyframes wig{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
-.pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:22px "Huninn",sans-serif;pointer-events:none;animation:up .9s ease-out forwards;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
+.pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:22px "HuninnLocal","Huninn","Noto Sans TC",sans-serif;pointer-events:none;animation:up .9s ease-out forwards;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
 @keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
 .ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(58,42,32,.35);z-index:5}
 .ov.hide{display:none}
@@ -52,7 +54,7 @@ header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,
 .rules li{display:flex;gap:8px;align-items:flex-start}
 .rules b{flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-button.b{font:20px "Huninn","Noto Sans TC",sans-serif;min-height:50px;padding:0 24px;border-radius:99px;border:0;background:var(--car);color:#fff;cursor:pointer;box-shadow:0 5px 0 #c4520a}
+button.b{font:20px "HuninnLocal","Huninn","Noto Sans TC",sans-serif;min-height:50px;padding:0 24px;border-radius:99px;border:0;background:var(--car);color:#fff;cursor:pointer;box-shadow:0 5px 0 #c4520a}
 button.b.alt{background:#fff;color:var(--ink);box-shadow:0 5px 0 #d8c8b4}
 button.b.duo{background:var(--ai);box-shadow:0 5px 0 #4a6a94}
 button.b:active{transform:translateY(4px);box-shadow:0 1px 0 #c4520a}
@@ -61,11 +63,11 @@ button.b:focus-visible{outline:3px solid var(--me);outline-offset:3px}
 .quick{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:#6b5546;margin-top:12px;min-height:44px}
 .quick input{width:20px;height:20px;accent-color:var(--car)}
 .join{display:flex;gap:8px;justify-content:center;margin:14px 0 4px}
-.join input{font:24px "Huninn",sans-serif;width:9em;max-width:100%;min-height:50px;border-radius:14px;border:2px solid #d8c8b4;background:#fff;text-align:center;letter-spacing:.2em;color:var(--ink)}
+.join input{font:24px "HuninnLocal","Huninn","Noto Sans TC",sans-serif;width:9em;max-width:100%;min-height:50px;border-radius:14px;border:2px solid #d8c8b4;background:#fff;text-align:center;letter-spacing:.2em;color:var(--ink)}
 .join input:focus{outline:3px solid var(--me);border-color:transparent}
 .code{font-size:64px;line-height:1;letter-spacing:.15em;color:var(--car);margin:4px 0 8px}
 .lvpick{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 14px;font-size:16px}
-.lvpick select{font:16px "Noto Sans TC",sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #d8c8b4;background:#fff;color:var(--ink)}
+.lvpick select{font:16px "HuninnLocal","Huninn","Noto Sans TC",sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid #d8c8b4;background:#fff;color:var(--ink)}
 .st{font-weight:700;margin:8px 0}
 .st.ok{color:#2f9a4a}.st.wait{color:#b07a2a}.st.bad{color:#e5484d}
 table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
