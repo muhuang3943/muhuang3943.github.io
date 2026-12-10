@@ -139,6 +139,7 @@ let humanSlots=1;          // how many slots are humans (rest AI)
 let tally=[0,0,0,0];       // wins per character this session
 const inp=[0,1,2,3].map(()=>({dx:0,dy:0,bp:0,last:0}));
 
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function newGame(){
   const map=new Uint8Array(W*H),hid=new Int8Array(W*H).fill(-1);
   const safe=new Set();SPAWN.forEach(([x,y])=>{[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>safe.add((x+a)+','+(y+b)))});
@@ -148,7 +149,7 @@ function newGame(){
   const ps=slotChars.map((ch,s)=>({id:s,ch,x:SPAWN[s][0]+.5,y:SPAWN[s][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
     aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0}));
   return{map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
-    time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
+    col:shuffle([0,1,2,3]),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
 
 /* ---------- helpers ---------- */
@@ -340,7 +341,8 @@ const iconUrl=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON_SVG
 const ICON_IMG={};for(const k in ICON_SVG){const i=new Image();i.src=iconUrl(k);ICON_IMG[k]=i}
 const ic=(k,sz=14)=>`<img src="${iconUrl(k)}" alt="" style="width:${sz}px;height:${sz}px;vertical-align:-2px">`;
 const ITEM_KEYS=['balloon','heart','shoe'];
-const palOf=slot=>PAL[(G.ps[slot]||G.ps[0]).ch];
+const COL_NAME=['黃色','綠色','粉紅色','藍色'];
+const colOf=slot=>G.col[slot]|0,palOf=slot=>PAL[colOf(slot)];
 
 function draw(now,dt){
   camera(dt||0);
@@ -362,13 +364,13 @@ function draw(now,dt){
     {const hi=ICON_IMG['heart'+PAL.indexOf(P)],z=(d&4?.55:.38)*T*(1+0.25*(1-G.fires[j]/FIRE));if(hi.complete)cx.drawImage(hi,X+T/2-z/2,Y+T/2-z/2,z,z)}
     cx.globalAlpha=1}
   // heart balloons (the "bombs"): swell and wobble faster just before they pop
-  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG['balloon'+PAL.indexOf(palOf(b.owner))];if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
+  const balloon=(b,X,Y,sc,al)=>{const im=ICON_IMG['balloon'+colOf(b.owner)];if(!im.complete)return;const fast=b.t<0.8,s=sc*(1+Math.sin(now/(fast?55:150))*(fast?0.1:0.05))*(1+0.12*(1-Math.min(1,b.t/FUSE))),w=T*.82*s,h=w*1.25,rot=Math.sin(now/300+b.x)*0.08;
     cx.save();cx.globalAlpha=al;cx.translate(X,Y);cx.rotate(rot);cx.drawImage(im,-w/2,-h*.62,w,h);cx.restore()};
   for(const b of G.bombs){const X=b.x*T+T/2,Y=b.y*T+T/2;
     cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X,Y+T*.38,T*.26,T*.07,0,0,7);cx.fill();balloon(b,X,Y,1,1)}
   // players, sorted by y
   const ps=[...G.ps].sort((a,b)=>a.y-b.y);
-  for(const p of ps){const c=CH[p.ch];let alpha=1;
+  for(const p of ps){const c={...CH[p.ch],c:PAL[colOf(p.id)].f};let alpha=1;
     if(!p.alive){const k=(now-p.dieT)/700;if(k>1)continue;alpha=1-k}
     const X=p.x*T,Y=p.y*T,bob=p.moving&&p.trap<=0?Math.abs(Math.sin(now/90))*T*.08:0;
     cx.globalAlpha=alpha*(p.inv>0&&((now/80|0)%2)?0.5:1);
@@ -398,16 +400,22 @@ function draw(now,dt){
   if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
     const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
   if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,CW,CHt);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
-    cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
+    cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY);
+    // tell each player which balloon colour they got this round
+    const fs=Math.min(T*.62,CW/14);cx.font=`${fs}px HuninnLocal,sans-serif`;cx.lineWidth=fs*.22;
+    mySlots.forEach((sl,k)=>{if(!G.ps[sl])return;const ci=colOf(sl),who=MODE==='local2'?(sl===0?'1P':'2P'):'你',t=`${who}的氣球是${COL_NAME[ci]}`,y=MY+T*1.9+k*fs*2.2,
+      im=ICON_IMG['balloon'+ci],tw=cx.measureText(t).width,bw=fs*1.3;
+      cx.strokeText(t,MX+bw*.55,y);cx.fillStyle=PAL[ci].f;cx.fillText(t,MX+bw*.55,y);cx.fillStyle='#fff';
+      if(im.complete)cx.drawImage(im,MX-tw/2-bw*.55,y-bw*.62,bw,bw*1.25)})}
 }
 
 /* ---------- HUD ---------- */
 let hudKey='';
 function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
-  const key=G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
+  const key=G.col+G.ps.map(p=>[p.ch,p.alive,p.trap>0,p.max,p.range,p.spd].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
-    const chip=p=>{const c=CH[p.ch];const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon'+p.ch,11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}</i></div></div>`};
+    const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(MODE==='local2'?(p.id===0?'1P':'2P'):'你'):p.ai?'電腦':'朋友';
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon'+colOf(p.id),11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${chip(G.ps[0])}${chip(G.ps[2])}</div><div class="grp gr">${chip(G.ps[3])}${chip(G.ps[1])}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -458,7 +466,7 @@ function menu(){stopNet();G=null;MODE='solo';hud();$('quit').style.display='none
   <ul class="how"><li>放${ic('balloon',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快</li>
   <li>被炸到會被泡泡包住，<b style="font-weight:400;color:#e5484d">連按氣球鍵</b>可以逃出來</li>
   <li>被包住時被別人碰到，或時間到沒逃出來，就出局</li>
-  <li>每個人的氣球和炸開的愛心，顏色跟自己的角色一樣</li>
+  <li>每一局隨機分配氣球顏色，你的氣球和炸開的愛心都是那個顏色</li>
   <li>留到最後的人獲勝！</li></ul>
   <div class="btns" style="flex-direction:column;align-items:stretch;max-width:280px;margin:14px auto 0">
   <button class="b" id="m1">一個人玩（對電腦）</button>
@@ -562,7 +570,7 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length){lob
   const hum=[hostCh,...ready.map(g=>g.ch)];slotChars=[...hum,...[0,1,2,3].filter(c=>!hum.includes(c))];humanSlots=hum.length;mySlots=[0];
   G=newGame();inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];$('keys').textContent=KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
-  const s={t:'st',sc:slotChars,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
+  const s={t:'st',sc:slotChars,col:G.col,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
     p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2)]),
     b:G.bombs.map(b=>[b.x,b.y,+b.t.toFixed(2),b.owner]),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
@@ -600,7 +608,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     if(d.ai)G.ps.forEach((p,i)=>{if(p.ai!==!!d.ai[i]){p.ai=!!d.ai[i];hudKey=''}});
     if(d.m)for(let j=0;j<W*H;j++)G.map[j]=+d.m[j];
     const prevPh=G.phase,wasB=G.bombs.length;
-    G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
+    if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout')}p.alive=!!a[2];
       if(p.trap<=0&&a[3]>0)sfx('gtrap');p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];p.face=a[8];p.moving=!!a[9];p.inv=a[10]});
     if(d.b.length>wasB)sfx('gput');
