@@ -269,7 +269,7 @@ function newGame(lvForce){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,ch=lay[y][x];
     if((ch==='#'||ch==='~')&&!mids.has(x+','+y)){map[i]=1;look[i]=ch==='~'?1:0}
     else if(ch==='.'&&!safe.has(x+','+y)&&Math.random()<LV.dens){map[i]=2;if(LV.k!==LV.t&&Math.random()<0.14){map[i]=4;continue} // 二、三號地圖：有些箱子可以推
-      const r=Math.random();if(r<0.85)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:r<0.80?6:7}} // 80% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, the other four 5% each
+      const r=Math.random();if(r<0.83)hid[i]=r<0.24?0:r<0.46?1:r<0.60?2:r<0.65?3:r<0.70?4:r<0.75?5:r<0.80?6:7}} // 83% of boxes hold an item: balloon 24%, heart 22%, shoe 14%, syringe/carpet/turtle/owl 5% each, blue shoe 3%
   // random corners every round; in 2 vs 2 teammates share a side (left/right or top/bottom)
   let sp;if(teamMode){ // walk round the edge of the map; each team gets spawns next to each other
     let ring=NP>4?[0,4,2,1,5,3]:[0,2,1,3];const rot=Math.floor(Math.random()*ring.length);ring=[...ring.slice(rot),...ring.slice(0,rot)];if(Math.random()<.5)ring.reverse();
