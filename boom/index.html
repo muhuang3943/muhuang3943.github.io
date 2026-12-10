@@ -118,7 +118,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 (()=>{
 'use strict';
 /* ---------- settings ---------- */
-const W=15,H=13,ROUND=180,FUSE=3.5,FIRE=0.45,FADE=0.15,TRAP=5,BASE_SPD=3.7,SPD_UP=0.45;
+const W=15,H=13,ROUND=180,FUSE=3.5,FIRE=0.45,FADE=0.15,BLAST=0.02,TRAP=5,BASE_SPD=3.7,SPD_UP=0.45;
 const CH=[
   {name:'麻咪',img:'img/me.png',head:1,c:'#f5a623'},
   {name:'爸比',img:'img/husband.png',head:1,c:'#4caf74'},
@@ -339,7 +339,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
   for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
   for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
   G.reveal=G.reveal.filter(j=>{if(G.fires[j]>0)return true;if(G.hid[j]>=0){G.items[j]=G.hid[j];G.hid[j]=-1}return false});
-  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FADE){ // no friendly fire protection: everyone's blast hits everyone
+  for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FIRE+FADE-BLAST){ // only the moment of the explosion hurts (left-over fire is harmless); it hits everyone
     p.deaths++;p.trap=trapTime();p.mash=0;p.mashT=0.35+Math.random()*0.25;sfx('trap')}}
   for(const p of G.ps){if(!p.alive||p.trap<=0)continue;
     for(const q of G.ps)if(q!==p&&q.alive&&q.trap<=0&&Math.hypot(q.x-p.x,q.y-p.y)<0.75){if(mate(q,p)){p.trap=0;p.mash=0;p.inv=1.2;sfx('free')}else kill(p);break}}
@@ -359,7 +359,6 @@ function danger(extra){
   const L=G.bombs.map(b=>({x:b.x,y:b.y,r:b.r,t:b.t}));if(extra)L.push(extra);
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
-  for(let j=0;j<W*H;j++)if(G.fires[j]>FADE)D[j]=Math.min(D[j],G.fires[j]-FADE-FIRE);
   if(G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
   return D;
 }
@@ -369,7 +368,7 @@ function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passa
   while(q.length){const c=q.shift(),x=c%W,y=(c/W)|0;if(dist[c]>14)continue;
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(!inB(X,Y))continue;const j=Y*W+X;if(dist[j]>=0)continue;
       if(G.map[j]||bombAt(X,Y)||(extraBomb&&extraBomb.x===X&&extraBomb.y===Y))continue;
-      const t=(dist[c]+1)*st;if(!(t<D[j]-mg||t>D[j]+FIRE+0.15))continue;if(D.wall&&t>=D.wall[j]-mg)continue; // a fallen wall never opens again
+      const t=(dist[c]+1)*st;if(!(t<D[j]-mg||t>D[j]+0.5))continue;if(D.wall&&t>=D.wall[j]-mg)continue; // a fallen wall never opens again
       dist[j]=dist[c]+1;par[j]=c;q.push(j)}}
   return{dist,par};
 }
@@ -520,7 +519,7 @@ function draw(now,dt){
     else if(G.items[j]>=0){const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
       const im=ICON_IMG[ITEM_KEYS[G.items[j]]],k=G.items[j]===0?.56:.5;if(im.complete)cx.drawImage(im,X+T/2-T*k/2,Y+T*.5-T*k/2*(G.items[j]===0?1.25:1)+b,T*k,T*k*(G.items[j]===0?1.25:1))}}
   // fire
-  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=Math.min(1,G.fires[j]/FADE),P=palOf(G.fown[j]);cx.globalAlpha=a;
+  for(let j=0;j<W*H;j++)if(G.fdir[j]){const X=(j%W)*T,Y=((j/W)|0)*T,d=G.fdir[j],a=(FIRE+FADE-G.fires[j]<0.12?1:0.5)*Math.min(1,G.fires[j]/FADE),P=palOf(G.fown[j]);cx.globalAlpha=a;
     if(d&1){cx.fillStyle=P.o;cx.fillRect(X,Y+T*.16,T,T*.68);cx.fillStyle=P.i;cx.fillRect(X,Y+T*.3,T,T*.4)}
     if(d&2){cx.fillStyle=P.o;cx.fillRect(X+T*.16,Y,T*.68,T);cx.fillStyle=P.i;cx.fillRect(X+T*.3,Y,T*.4,T)}
     if(d&4){const g=cx.createRadialGradient(X+T/2,Y+T/2,0,X+T/2,Y+T/2,T*.55);g.addColorStop(0,P.g[0]);g.addColorStop(.5,P.g[1]);g.addColorStop(1,P.g[2]);cx.fillStyle=g;cx.beginPath();cx.arc(X+T/2,Y+T/2,T*.52,0,7);cx.fill()}
