@@ -358,7 +358,7 @@ function danger(extra){
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
   for(let j=0;j<W*H;j++)if(G.fires[j]>FADE)D[j]=Math.min(D[j],G.fires[j]-FADE-FIRE);
-  if(G.rule!=='save'&&G.time<SHRINK+3)for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t)}
+  if(G.rule!=='save'&&G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
   return D;
 }
 function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passable in time
@@ -367,7 +367,7 @@ function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passa
   while(q.length){const c=q.shift(),x=c%W,y=(c/W)|0;if(dist[c]>14)continue;
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(!inB(X,Y))continue;const j=Y*W+X;if(dist[j]>=0)continue;
       if(G.map[j]||bombAt(X,Y)||(extraBomb&&extraBomb.x===X&&extraBomb.y===Y))continue;
-      const t=(dist[c]+1)*st;if(!(t<D[j]-mg||t>D[j]+FIRE+0.15))continue;
+      const t=(dist[c]+1)*st;if(!(t<D[j]-mg||t>D[j]+FIRE+0.15))continue;if(D.wall&&t>=D.wall[j]-mg)continue; // a fallen wall never opens again
       dist[j]=dist[c]+1;par[j]=c;q.push(j)}}
   return{dist,par};
 }
@@ -386,6 +386,8 @@ function aiInput(p,dt){
 }
 const openN=j=>{const x=j%W,y=(j/W)|0;let n=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y))n++}return n};
 const humanW=q=>q.ai?1:1.6; // the experts go after real people first
+function dangerMulti(L){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const D=danger(L[0]);G.bombs=save;return D}
+function bfsMulti(p,D,L,mg){const save=G.bombs;G.bombs=[...save,...L.slice(1).map(b=>({...b,pass:new Set()}))];const r=bfs(p,D,L[0],null,mg);G.bombs=save;return r}
 function safeCount(r,D,cap){let n=0;for(let j=0;j<W*H;j++)if(r.dist[j]>=0&&D[j]===Infinity&&++n>=cap)break;return n}
 // How badly would a balloon of p at (x,y) hurt the other side? kill = foes left with no way out
 function trapScore(p,x,y){const eb={x,y,r:p.range,t:FUSE},D2=danger(eb);let kill=0,sq=0;
@@ -415,7 +417,10 @@ function aiDecide(p,I){
     const want=(ts&&ts.kill>0)||h.foe>0||(ts&&ts.sq>=2.5)||h.soft>0;
     if(want){const eb=ts?ts.eb:{x:sx,y:sy,r:p.range,t:FUSE},D2=ts?ts.D2:danger(eb),r2=bfs(p,D2,eb,null,strict?0.8:0.6);
       const n=safeCount(r2,D2,3)-(D2[s]===Infinity?1:0);
-      if(n>=(strict?3:ts&&ts.kill>0?1:2)){I.bp++;p.tx=sx;p.ty=sy;p.aiT=0.05;return}}}
+      let safe=n>=(strict?3:ts&&ts.kill>0?1:2);
+      if(safe&&strict)for(const q of G.ps){if(!q.alive||!foe(q,p)||q.trap>0||Math.abs(q.x-p.x)+Math.abs(q.y-p.y)>4.5||G.bombs.filter(b=>b.owner===q.id).length>=q.max)continue;
+        const [qx,qy]=cellOf(q);if(qx===sx&&qy===sy)continue;const eq={x:qx,y:qy,r:q.range,t:FUSE},Dq=dangerMulti([eb,eq]);if(safeCount(bfsMulti(p,Dq,[eb,eq],0.5),Dq,1)<1){safe=false;break}}
+      if(safe){I.bp++;p.tx=sx;p.ty=sy;p.aiT=0.05;return}}}
   // choose a goal
   const early=G.time>ROUND-60,C=[];
   for(let j=0;j<W*H;j++){if(dist[j]<0||D[j]!==Infinity)continue;const x=j%W,y=(j/W)|0;let sc=-dist[j]*0.9+Math.random()*0.15,bonus=0;
