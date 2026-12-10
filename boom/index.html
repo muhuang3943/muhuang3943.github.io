@@ -387,6 +387,7 @@ function draw(now,dt){
         const txt=`連按氣球鍵逃出 ${p.mash}/${MASH}`,tyy=Y-T*1.15<T*.1?Y+T*1.05:Y-T*1.15;cx.strokeText(txt,X,tyy);cx.fillText(txt,X,tyy)}}
     if(mySlots.includes(p.id)&&p.alive){const lab=MODE==='local2'?(p.id===0?'1P':'2P'):'你';
       const pul=1+Math.sin(now/180)*0.12;cx.strokeStyle='#fff';cx.lineWidth=T*.08;cx.beginPath();cx.ellipse(X,Y+T*.38,T*.46*pul,T*.16*pul,0,0,7);cx.stroke();
+      if(MODE!=='local2'){cx.globalAlpha=1;continue} // only two players on one screen need the 1P / 2P tag
       let ty=Y-(c.head?T*.86:T*1.25)-bob,down=true;if(ty<-T*.3){ty=Y+T*.8;down=false}
       cx.font=`${T*.36}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
       cx.fillStyle='#e5484d';rr(X-T*.34,ty-T*.22,T*.68,T*.44,T*.16);cx.fill();
