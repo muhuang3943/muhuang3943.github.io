@@ -95,7 +95,8 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 .team img{width:56px;height:56px;object-fit:contain}
 .how{text-align:left;font-size:14px;margin:10px auto 0;max-width:330px;padding-left:20px;color:#5a4a40}
 .how li{margin:3px 0}
-.maps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.mp{border:3px solid transparent;background:#fff;border-radius:14px;padding:5px;font:inherit;color:inherit}.mp img{width:100%;display:block;border-radius:8px}.mp b{font-weight:400;font-size:14px;display:block;margin-top:2px}.mp.sel{border-color:var(--org);background:#fff1e3}.mp .rnd{display:grid;place-items:center;aspect-ratio:15/13;background:linear-gradient(135deg,#ffd3e2,#cfe8ff,#d8f5c8);border-radius:8px;font-size:32px;color:#fff}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:8px}.tb2{border:2px solid #e2d3c3;background:#fff;color:#5a4636;border-radius:10px;padding:4px 9px;font:inherit;font-size:14px}.tb2.on{background:#ff8a3d;border-color:#ff8a3d;color:#fff}
+.maps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}.mp{border:3px solid transparent;background:#fff;border-radius:14px;padding:5px;font:inherit;color:inherit}.mp img{width:100%;display:block;border-radius:8px}.mp b{font-weight:400;font-size:14px;display:block;margin-top:2px}.mp.sel{border-color:var(--org);background:#fff1e3}.mp .rnd{display:grid;place-items:center;aspect-ratio:15/13;background:linear-gradient(135deg,#ffd3e2,#cfe8ff,#d8f5c8);border-radius:8px;font-size:32px;color:#fff}
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.pk:last-child:nth-child(3n+1){grid-column:2}
 .pk{border:3px solid transparent;background:#fff;border-radius:16px;padding:8px 4px;cursor:pointer;font-size:16px;color:var(--ink)}
 .pk img{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 2px}
@@ -798,12 +799,16 @@ function modeScreen(cb){
 const RULE_TEXT='氣球不分敵我都會炸到；被包住只能等隊友救，或吃到針筒自救一次';
 const mapLabel=i=>i<0?'隨機':LEVELS[i].name;
 // level picker: 隨機 or a specific level
-function mapScreen(done,back){let sel=mapPick;
-  show(`<h2>選地圖</h2><div class="maps"><button class="mp" data-m="-1"><span class="rnd">？</span><b>隨機</b></button>${LEVELS.map((L,i)=>`<button class="mp" data-m="${i}"><img src="${thumb(i)}" alt=""><b>${L.name}</b></button>`).join('')}</div>
-  <div class="btns"><button class="b" id="ok">就這個！</button><button class="b alt" id="back">返回</button></div>`);
-  const upd=()=>ov.querySelectorAll('.mp').forEach(b=>b.classList.toggle('sel',+b.dataset.m===sel));upd();
-  ov.querySelectorAll('.mp').forEach(b=>b.onclick=()=>{sel=+b.dataset.m;upd()});
-  $('ok').onclick=()=>{mapPick=sel;done()};$('back').onclick=back}
+function mapScreen(done,back){let sel=mapPick,tab=mapPick>=0?Math.floor(mapPick/3):0;
+  // one tab per series (草原、冰雪…), each tab shows its 3 maps; 隨機 is always there
+  const draw=()=>{show(`<h2>選地圖</h2><div class="tabs">${LEVEL_BASE.map((L,t)=>`<button class="tb2${t===tab?' on':''}" data-t="${t}">${L.name}</button>`).join('')}</div>
+    <div class="maps"><button class="mp${sel<0?' sel':''}" data-m="-1"><span class="rnd">？</span><b>隨機</b></button>${[0,1,2].map(n=>{const i=tab*3+n,L=LEVELS[i];return `<button class="mp${sel===i?' sel':''}" data-m="${i}"><img src="${thumb(i)}" alt=""><b>${L.name}</b></button>`}).join('')}</div>
+    <div class="st">${sel<0?'每一局隨機換地圖':'選好了：'+LEVELS[sel].name}</div>
+    <div class="btns"><button class="b" id="ok">就這個！</button><button class="b alt" id="back">返回</button></div>`);
+    ov.querySelectorAll('.tb2').forEach(b=>b.onclick=()=>{tab=+b.dataset.t;draw()});
+    ov.querySelectorAll('.mp').forEach(b=>b.onclick=()=>{sel=+b.dataset.m;draw()});
+    $('ok').onclick=()=>{mapPick=sel;done()};$('back').onclick=back};
+  draw()}
 function installHelp(){
   if(deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.finally(()=>{deferredInstall=null;menu()});return}
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
