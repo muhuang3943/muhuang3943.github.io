@@ -247,6 +247,7 @@ let slotChars=[0,1,2,3];   // character per slot
 let humanSlots=1;          // how many slots are humans (rest AI)
 let teamMode=false;        // false: everyone for themselves; true: 2 vs 2
 let slotTeams=[0,1,0,1];
+let brawlMode=false;       // 大亂鬥模式: face a balloon next to you and press to grab and throw it
 let dropMode=false;        // 噴裝備模式: a player who is out scatters all their balloons over the map
 let fillTo=4;              // computers fill the game up to this many players (0 = no computers)   // team per slot in 2 vs 2 (0 粉紅隊, 1 藍隊)
 const TEAM_NAME=['粉紅隊','藍隊','黃隊','綠隊','紫隊','橘隊'],TEAM_COL=[2,3,0,1,4,5]; // pick a colour = pick your teammates
@@ -280,7 +281,7 @@ function newGame(lvForce){
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
     aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,kick:0,react:.2+Math.random()*.25}));
   return{lv,look,map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
-    teams:teamMode,drop:dropMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,NP).map(t=>TEAM_COL[t]):shuffle([0,1,2,3,4,5]).slice(0,NP),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
+    teams:teamMode,drop:dropMode,brawl:brawlMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,NP).map(t=>TEAM_COL[t]):shuffle([0,1,2,3,4,5]).slice(0,NP),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
 
 /* ---------- helpers ---------- */
@@ -360,6 +361,7 @@ function slideBombs(dt){for(const b of G.bombs){if(!b.sl)continue;b.sl.p+=dt*KIC
 function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}}
   // 按一下丟一顆：剛在這格丟過，再按就再放一顆、馬上丟出去（走開這格就恢復正常放氣球）
   if(p.thrC===x+','+y&&!G.map[y*W+x]&&G.bombs.filter(b=>b.owner===p.id).length<p.max){const nb={x,y,t:FUSE,r:p.range,owner:p.id,pass:new Set([p.id])};G.bombs.push(nb);if(throwBomb(p,nb)===false)G.bombs.splice(G.bombs.indexOf(nb),1);return} 
+  if(G.brawl&&!G.map[y*W+x]){const [dx,dy]=p.dir||[p.face||1,0],o=bombAt(x+dx,y+dy);if(o&&!o.sl&&!(o.th&&performance.now()-o.th.t0<330)){throwBomb(p,o);return}} // 大亂鬥：面前的氣球也能抓起來丟
   if(G.map[y*W+x]||bombAt(x,y))return; // 誰的氣球都可以：站在上面就能丟
   if(G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;
   const pass=new Set();G.ps.forEach(q=>{if(q.alive&&Math.abs(q.x-(x+.5))<0.95&&Math.abs(q.y-(y+.5))<0.95)pass.add(q.id)});
@@ -797,7 +799,8 @@ function menu(){stopNet();G=null;MODE='solo';two=false;hud();resize();$('quit').
   <li>有些關卡的箱子上有<b style="font-weight:400">箭頭</b>：往它走一下就能推動一格，也可以炸開</li>
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
-  <li><b style="font-weight:400">死掉噴氣球</b>（可以開關）：有人出局時，他能放幾顆氣球，就噴出幾個${ic('balloon0',14)}散落在地圖上給別人撿（火力和鞋子不會噴）</li>
+  <li><b style="font-weight:400">撿尾刀模式</b>（可以開關）：有人出局時，他能放幾顆氣球，就噴出幾個${ic('balloon0',14)}散落在地圖上給別人撿（火力和鞋子不會噴）</li>
+  <li><b style="font-weight:400">大亂鬥模式</b>（可以開關）：還沒爆的氣球不管是誰的，面向它按一下就能抓起來丟；有藍色鞋子一樣可以踢</li>
   <li>最多 6 個人一起玩，可以選要不要電腦補人；連線時一台電腦也可以 2 個人玩（1P：WASD + 空白鍵，2P：方向鍵 + Enter）</li>
   </ul>
 `);
@@ -814,12 +817,13 @@ function menu(){stopNet();G=null;MODE='solo';two=false;hud();resize();$('quit').
 }
 function modeScreen(cb){
   if(MODE==='solo'&&!fillTo)fillTo=4;
-  show(`<h2>選擇模式</h2>${fillBtns(fillTo,true,MODE==='solo')}${dropBtns(dropMode,true)}<div class="btns" style="flex-direction:column;align-items:stretch;max-width:300px;margin:6px auto 0">
+  show(`<h2>選擇模式</h2>${fillBtns(fillTo,true,MODE==='solo')}${dropBtns(dropMode,true)}${brawlBtns(brawlMode,true)}<div class="btns" style="flex-direction:column;align-items:stretch;max-width:300px;margin:6px auto 0">
   <button class="b" id="ffa">各自對戰<small style="display:block;font-size:13px">每個人各打各的，留到最後的人贏</small></button>
   <button class="b blue" id="tvt">分隊對戰<small style="display:block;font-size:13px">同顏色是隊友，被包住時隊友碰一下就能救你</small></button>
   <button class="b alt" id="back">返回</button></div><p style="margin:10px 0 0;font-size:13px;color:#7a6658">${RULE_TEXT}</p>`);
   ov.querySelectorAll('.fbtn').forEach(b=>b.onclick=()=>{fillTo=+b.dataset.f;modeScreen(cb)});
   ov.querySelectorAll('.dbtn').forEach(b=>b.onclick=()=>{dropMode=b.dataset.d==='1';modeScreen(cb)});
+  ov.querySelectorAll('.bbtn').forEach(b=>b.onclick=()=>{brawlMode=b.dataset.d==='1';modeScreen(cb)});
   $('ffa').onclick=()=>{teamMode=false;mapScreen(()=>cb(false),()=>modeScreen(cb))};$('tvt').onclick=()=>{teamMode=true;mapScreen(()=>cb(true),()=>modeScreen(cb))};$('back').onclick=menu}
 const RULE_TEXT='氣球不分敵我都會炸到；被包住只能等隊友救，或吃到針筒自救一次';
 const mapLabel=i=>i<0?'隨機':LEVELS[i].name;
@@ -878,7 +882,7 @@ $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？
 /* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
 const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,hostCh2=-1,hostTeam2=1,lastSend=0,netTimer=0;
 let guests=[];                         // host side: [{c,ch,slot,tm}] in join order
-let lobbyDrop=false,lobbyFill=4,lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
+let lobbyBrawl=false,lobbyDrop=false,lobbyFill=4,lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
 let lobbyChars=[],picking=false,pendCh=-1,myCh=-1,myCh2=-1,myTeam2=1; // guest side
 const KEYS1='方向鍵 / WASD 移動 · 空白鍵 放氣球';
 function stopNet(){try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
@@ -920,19 +924,20 @@ function seatsHtml(seats,md,fl){const tot=fl?Math.max(fl,seats.length):seats.len
   for(let k=seats.length;k<tot;k++){const t=fill[k-seats.length];h+=`<div class="seat empty"${md?` style="background:${PAL[TEAM_COL[t]].i}"`:''}>${md?`<span class="tb" style="background:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</span>`:''}<span class="q">？</span><small>空位<br>電腦補上</small></div>`}
   return `<div class="seats" style="grid-template-columns:repeat(${tot>4?3:Math.max(tot,2)},1fr)">${h}</div>`}
 const FILL_OPT=[[0,'不要電腦'],[4,'補到 4 人'],[6,'補到 6 人']];
-const dropBtns=(on,host)=>`<div class="seg">死掉噴氣球：${host?`<button class="sg dbtn${on?'':' on'}" data-d="0">關</button><button class="sg dbtn${on?' on':''}" data-d="1">開</button>`:`<span class="sg on">${on?'開':'關'}</span>`}</div>`;
+const optBtn=(lab,cls,on,host)=>`<div class="seg">${lab}：${host?`<button class="sg ${cls}${on?'':' on'}" data-d="0">關</button><button class="sg ${cls}${on?' on':''}" data-d="1">開</button>`:`<span class="sg on">${on?'開':'關'}</span>`}</div>`;
+const dropBtns=(on,host)=>optBtn('撿尾刀模式','dbtn',on,host),brawlBtns=(on,host)=>optBtn('大亂鬥模式','bbtn',on,host);
 const fillBtns=(fl,host,noZero)=>`<div class="seg">電腦：${host?FILL_OPT.filter(o=>!(noZero&&!o[0])).map(([v,t])=>`<button class="sg fbtn${fl===v?' on':''}" data-f="${v}">${t}</button>`).join(''):`<span class="sg on">${FILL_OPT.find(o=>o[0]===fl)?.[1]||''}</span>`}</div>`;
 const modeBtns=(md,host)=>`<div class="seg">${host?`<button class="sg${md?'':' on'}" id="mf">各自對戰</button><button class="sg${md?' on':''}" id="mt">分隊對戰</button>`:`<span class="sg on">${md?'分隊對戰':'各自對戰'}</span>`}</div>
   <div class="seg">地圖：${host?`<button class="sg on" id="mapb" style="--tc:#4a9fd8">${mapLabel(mapPick)} ›</button>`:`<span class="sg on" style="--tc:#4a9fd8">${mapLabel(lobbyMp)}</span>`}</div>
   <div class="st" style="margin:0 0 4px">${RULE_TEXT}</div>`;
 const teamBtns=(my,lab,cls)=>`<div class="seg" style="flex-wrap:wrap">${lab||'我要加入：'}${[0,1,2,3,4,5].map(t=>`<button class="sg ${cls||'tbtn'}${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
-function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,mp:mapPick,seats,my:g.tm,my2:g.tm2,fl:fillTo,dr:dropMode?1:0})}catch(e){}})}
+function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,mp:mapPick,seats,my:g.tm,my2:g.tm2,fl:fillTo,dr:dropMode?1:0,br:brawlMode?1:0})}catch(e){}})}
 function lobbyHost(){
   const seats=seatList(),ready=guests.filter(g=>g.ch>=0).length,waiting=guests.length-ready;
   const tms=fillTeams(seats.map(s=>s.tm)),over=teamMode&&new Set(tms).size<2;
   show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「連線對戰 → 加入房間」，輸入這 4 個數字。最多 5 位朋友。</p>
   ${canTwo()?`<div class="seg">這台電腦：<button class="sg${two?'':' on'}" id="one1">1 個人</button><button class="sg${two?' on':''}" id="two2">2 個人</button></div>`:''}
-  ${modeBtns(teamMode,true)}${fillBtns(fillTo,true)}${dropBtns(dropMode,true)}${teamMode?teamBtns(hostTeam,two?'1P 加入：':''):''}${teamMode&&two?teamBtns(hostTeam2,'2P 加入：','tbtn2'):''}
+  ${modeBtns(teamMode,true)}${fillBtns(fillTo,true)}${dropBtns(dropMode,true)}${brawlBtns(brawlMode,true)}${teamMode?teamBtns(hostTeam,two?'1P 加入：':''):''}${teamMode&&two?teamBtns(hostTeam2,'2P 加入：','tbtn2'):''}
   ${seatsHtml(seats,teamMode,fillTo)}
   <div class="st">${!guests.length&&!two?'等朋友加入…':waiting?'有朋友還在選角色…':over?'<span style="color:#e5484d">至少要有兩種顏色的隊伍，請有人換顏色</span>':`${humanCount()} 個人準備好了${totalOf(humanCount())>humanCount()?`，電腦補到 ${totalOf(humanCount())} 人`:humanCount()>=MAXP?'，滿 6 人！':''}`}</div>
   <div class="btns"><button class="b" id="go" ${(ready||two)&&!waiting&&!over?'':'disabled'}>開始！</button><button class="b alt" id="bm">離開</button></div>`);
@@ -944,6 +949,7 @@ function lobbyHost(){
   ov.querySelectorAll('.tbtn2').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t!==hostTeam2){hostTeam2=t;lobbyHost()}});
   ov.querySelectorAll('.fbtn').forEach(b=>b.onclick=()=>{fillTo=+b.dataset.f;lobbyHost()});
   ov.querySelectorAll('.dbtn').forEach(b=>b.onclick=()=>{dropMode=b.dataset.d==='1';lobbyHost()});
+  ov.querySelectorAll('.bbtn').forEach(b=>b.onclick=()=>{brawlMode=b.dataset.d==='1';lobbyHost()});
   ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t!==hostTeam){hostTeam=t;lobbyHost()}});
   lobbyInfo()}
 function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x=>x.c===c);if(!g)return;
@@ -963,7 +969,7 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length&&!tw
   slotTeams=fillTeams(seatT);
   G=newGame();ready.forEach(g=>{G.ps[g.slot].net=true;if(g.slot2>=0)G.ps[g.slot2].net=true});inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];held[1]=[];$('keys').textContent=two?KEYS2:KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
-  const s={t:'st',lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
+  const s={t:'st',br:G.brawl?1:0,lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
     p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl,p.kick|0]),
     b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0),b.th.dx,b.th.dy,b.th.k);if(b.sl){while(a.length<10)a.push(null);a.push(b.sl.dx,b.sl.dy,+b.sl.p.toFixed(2))}return a}),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
@@ -993,7 +999,7 @@ function guestPick(){picking=true;pickScreen(1,lobbyChars,ch=>{
   $('p1').onclick=()=>send(-1);$('p2').onclick=()=>pickScreen(1,[...lobbyChars,ch],ch2=>send(ch2),'2P 選角色（方向鍵 + Enter）')},'選你的角色')}
 function guestWait(){if(G&&G.phase==='end'){G=null;hud();$('quit').style.display='none'}
   const seats=lobbySeats.length?lobbySeats.map((x,i)=>({...x,lab:x.ch===myCh?(two?'你 1P':'你'):x.ch===myCh2?'你 2P':/^房主/.test(x.lab||'')?x.lab:'朋友'})):lobbyChars.map(c=>({ch:c,tm:0,lab:''}));
-  show(`<h2>等房主開始…</h2>${modeBtns(lobbyMd,false)}${fillBtns(lobbyFill,false)}${dropBtns(lobbyDrop,false)}${lobbyMd?teamBtns(myTeam,two?'1P 加入：':''):''}${lobbyMd&&two?teamBtns(myTeam2,'2P 加入：','tbtn2'):''}${seatsHtml(seats,lobbyMd,lobbyFill)}<div class="st">房主會選模式，按「開始」後就開打</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);
+  show(`<h2>等房主開始…</h2>${modeBtns(lobbyMd,false)}${fillBtns(lobbyFill,false)}${dropBtns(lobbyDrop,false)}${brawlBtns(lobbyBrawl,false)}${lobbyMd?teamBtns(myTeam,two?'1P 加入：':''):''}${lobbyMd&&two?teamBtns(myTeam2,'2P 加入：','tbtn2'):''}${seatsHtml(seats,lobbyMd,lobbyFill)}<div class="st">房主會選模式，按「開始」後就開打</div><div class="btns"><button class="b alt" id="bm">離開</button></div>`);
   $('bm').onclick=menu;ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{try{conn.send({t:'team',tm:+b.dataset.t})}catch(e){}});
   ov.querySelectorAll('.tbtn2').forEach(b=>b.onclick=()=>{try{conn.send({t:'team',tm:+b.dataset.t,k:1})}catch(e){}})}
 function onGuestData(d){if(!d||typeof d!=='object')return;
@@ -1001,7 +1007,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
   if(d.t==='busy')return guestMsg('他們正在玩','請等這一局結束，再加入一次。');
   if(d.t==='hello'||d.t==='taken'){lobbyChars=d.taken;if(d.full2){show(`<h2>房間快滿了</h2><p>只剩 1 個位子，這台電腦只能 1 個人玩。</p><div class="btns"><button class="b" id="bk">重新選</button></div>`);$('bk').onclick=guestPick;return}guestPick();return}
   if(d.t==='ok'){myCh=d.ch;myCh2=d.ch2??-1;two=myCh2>=0;lobbyChars=lobbyChars.includes(d.ch)?lobbyChars:[...lobbyChars,d.ch];if(!G)guestWait();return}
-  if(d.t==='lobby'){lobbyChars=d.taken;lobbyMd=d.md|0;lobbyMp=d.mp??-1;lobbySeats=d.seats||[];myTeam=d.my|0;myTeam2=d.my2??1;lobbyFill=d.fl??4;lobbyDrop=!!d.dr;if(picking)guestPick();else if(myCh>=0&&(!G||G.phase==='end'))guestWait();return}
+  if(d.t==='lobby'){lobbyChars=d.taken;lobbyMd=d.md|0;lobbyMp=d.mp??-1;lobbySeats=d.seats||[];myTeam=d.my|0;myTeam2=d.my2??1;lobbyFill=d.fl??4;lobbyDrop=!!d.dr;lobbyBrawl=!!d.br;if(picking)guestPick();else if(myCh>=0&&(!G||G.phase==='end'))guestWait();return}
   if(d.t==='st'){if(typeof d.me!=='number'||d.me<0)return;
     const fresh=!G||G.phase==='end'&&d.ph!=='end';
     if(fresh){two=typeof d.me2==='number'&&d.me2>=0;mySlots=two?[d.me,d.me2]:[d.me];slotChars=d.sc;teamMode=!!d.md;if(d.ts)slotTeams=d.ts;humanSlots=4;G=newGame(d.lv|0);G.bombs=[];$('keys').textContent=two?KEYS2:KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';mySlots.forEach(m=>{inp[m].bp=0;inp[m].dx=inp[m].dy=0});held[0]=[];held[1]=[];
@@ -1010,7 +1016,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
     if(d.m){let to=-1,fr=-1;for(let j=0;j<W*H;j++){const v=+d.m[j];if(v===4&&G.map[j]===0)to=j;if(v===0&&G.map[j]===4)fr=j;G.map[j]=v}
       if(to>=0&&fr>=0){const dx=(to%W)-(fr%W),dy=((to/W)|0)-((fr/W)|0);if(Math.abs(dx)+Math.abs(dy)===1)G.pushA={j:to,dx,dy,t0:performance.now()}}}
     const prevPh=G.phase,wasB=G.bombs.length;let diedNow=null;
-    if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
+    if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.brawl=!!d.br;G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
     d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout');diedNow=p}p.alive=!!a[2];
       if(p.trap<=0&&a[3]>0)sfx('gtrap');if(i===d.me&&(a[5]>p.max||a[6]>p.range||a[7]>p.spd||(a[12]|0)>p.inj||(a[13]&&!p.fly)||(a[15]&&!p.owl)||(a[14]&&!p.slow)))pickSnd(a[14]&&!p.slow&&a[14]!==2?5:0);p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';p.owlT=performance.now()}if(a[14]===2&&p.slow!==2)p.pirT=performance.now();p.slow=a[14]|0;p.owl=a[15]|0;p.kick=a[16]|0});
     if(d.b.length>wasB)sfx('gput');
@@ -1026,7 +1032,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
 let lastIn=0;
 function sendInput(){if(!conn||!conn.open)return;const i=inp[mySlots[0]];const p=G&&G.ps[mySlots[0]];const m=p?{t:'in',dx:i.dx,dy:i.dy,bp:i.bp,x:+p.x.toFixed(3),y:+p.y.toFixed(3)}:{t:'in',dx:i.dx,dy:i.dy,bp:i.bp};
   if(mySlots.length>1){const j=inp[mySlots[1]];m.d2=[j.dx,j.dy,j.bp]}try{conn.send(m)}catch(e){}lastIn=performance.now()}
-function guestBomb(){const p=G&&G.ps[mySlots[0]];if(!p||G.phase!=='play'||!p.alive||p.trap>0)return;const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o){o.pred=0;return}}
+function guestBomb(){const p=G&&G.ps[mySlots[0]];if(!p||G.phase!=='play'||!p.alive||p.trap>0)return;const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o){o.pred=0;return}}if(G.brawl){const [dx,dy]=p.dir||[p.face||1,0];if(bombAt(x+dx,y+dy))return}
   if(G.map[y*W+x]||bombAt(x,y)||G.bombs.filter(b=>b.owner===p.id).length>=p.max)return;G.bombs.push({x,y,t:FUSE,r:p.range,owner:p.id,pass:new Set([p.id]),pred:performance.now()});sfx('put')}
 let gAcc=0;function guestSelf(dt){const p=G.ps[mySlots[0]];if(!p)return;
   if(G.phase!=='play'||!p.alive||p.tx_===undefined){if(p.tx_!==undefined){p.x=p.tx_;p.y=p.ty_}return}
