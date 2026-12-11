@@ -287,7 +287,7 @@ function newGame(lvForce){
 /* ---------- helpers ---------- */
 const inB=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 const bombAt=(x,y)=>G.bombs.find(b=>b.x===x&&b.y===y);
-function blocked(x,y,p){if(!inB(x,y))return true;if(p&&p.fly>0)return false;if(G.map[y*W+x])return true;const b=bombAt(x,y);return !!b&&!b.pass.has(p.id)}
+function blocked(x,y,p){if(!inB(x,y))return true;if(p&&p.fly>0)return G.map[y*W+x]===1;if(G.map[y*W+x])return true;const b=bombAt(x,y);return !!b&&!b.pass.has(p.id)} // 魔毯：只能飛過可以炸的箱子，不能炸的牆一樣擋住
 const speedOf=p=>(BASE_SPD+p.spd*SPD_UP)*(p.slow===2?PIRATE_K:p.slow?SLOW_K:1);
 // carpet time is over while above a box or wall: land on the nearest open cell
 function land(p){const [x,y]=cellOf(p);if(!G.map[y*W+x])return;let best=null,bd=1e9;
@@ -801,7 +801,7 @@ function menu(){stopNet();G=null;MODE='solo';two=false;hud();resize();$('quit').
   ${!isTouch||Math.min(screen.width,screen.height)>=700?'<button class="b green" id="m2">同一台電腦兩人玩<small style="display:block;font-size:13px">一人用 WASD、一人用方向鍵</small></button>':''}</div>
   ${standalone?'':'<button class="b alt" id="inst" style="margin-top:12px">📲 把遊戲裝到手機主畫面</button>'}
   <h2 style="margin:16px 0 0;font-size:18px">遊戲規則</h2>
-  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過所有障礙物、丟氣球，但吃不到道具）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('kick',18)} 藍色鞋子（走去碰氣球，就能把氣球往前踢，碰到障礙物才停）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
+  <ul class="how"><li>放${ic('balloon0',16)}愛心氣球炸開木箱，箱子裡可能有道具：${ic('balloon0',16)} 多一顆氣球、${ic('heart',16)} 愛心變長、${ic('shoe',18)} 跑更快、${ic('syringe',16)} 針筒、${ic('carpet',18)} 魔毯（坐上去可以飛過可以炸的箱子、丟氣球，但吃不到道具；不能炸的牆飛不過去）、${ic('turtle',16)} 烏龜（騎上去多一條命，但走比較慢；偶爾會變成${ic('pirate',16)}海盜龜，反而跑更快）、${ic('kick',18)} 藍色鞋子（走去碰氣球，就能把氣球往前踢，碰到障礙物才停）、${ic('owl',16)} 貓頭鷹（騎上去多一條命，速度不變）；被炸到時魔毯或坐騎先被炸走，角色下來自己走</li>
   <li>氣球爆炸的那一下才會炸到人，<b style="font-weight:400">不分敵我</b>，連自己和隊友都會炸到；火力碰到箱子就停</li>
   <li>被炸到會被愛心泡泡包住：只有<b style="font-weight:400">隊友碰一下</b>才能救出來，時間到或被敵人碰到就出局</li>
   <li>站在氣球上（自己或別人的都可以）<b style="font-weight:400">再按一次</b>，可以把氣球往面向的方向丟出去（飛過障礙物，落在 3 格外的空地；飛出地圖邊邊會從另一邊飛進來；丟完不要走開，再按一下就再丟一顆，按幾下丟幾顆）</li>
@@ -969,7 +969,7 @@ function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x
     if(ch2>=0&&g.ch2<0&&humanCount()>=MAXP){try{c.send({t:'taken',taken:takenChars(),full2:1})}catch(e){}return}
     g.ch=ch;g.ch2=ch2;if(ch2>=0)g.tm2=g.tm===0?1:0;try{c.send({t:'ok',ch,ch2})}catch(e){}if(inLobby())lobbyHost();else lobbyInfo();return}
   if(d.t==='team'){const t=Math.max(0,Math.min(5,d.tm|0)),k=d.k===1&&g.ch2>=0?'tm2':'tm';if(t!==g[k]&&inLobby()){g[k]=t;lobbyHost()}else lobbyInfo();return}
-  if(d.t==='in'&&G&&g.slot>=0&&!G.ps[g.slot].ai){const i=inp[g.slot];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));const p=G.ps[g.slot];if(G.phase==='play'&&p.alive&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>.4&&d.y>.4&&d.x<W-.4&&d.y<H-.4&&Math.hypot(d.x-p.x,d.y-p.y)<2&&(p.fly>0||!G.map[Math.floor(d.y)*W+Math.floor(d.x)]||Math.floor(d.x)===Math.floor(p.x)&&Math.floor(d.y)===Math.floor(p.y))){p.x=d.x;p.y=d.y;p.netPos=true}
+  if(d.t==='in'&&G&&g.slot>=0&&!G.ps[g.slot].ai){const i=inp[g.slot];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));const p=G.ps[g.slot];if(G.phase==='play'&&p.alive&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>.4&&d.y>.4&&d.x<W-.4&&d.y<H-.4&&Math.hypot(d.x-p.x,d.y-p.y)<2&&((p.fly>0&&G.map[Math.floor(d.y)*W+Math.floor(d.x)]!==1)||!G.map[Math.floor(d.y)*W+Math.floor(d.x)]||Math.floor(d.x)===Math.floor(p.x)&&Math.floor(d.y)===Math.floor(p.y))){p.x=d.x;p.y=d.y;p.netPos=true}
     if(typeof d.bp==='number')i.bp=d.bp;
     if(g.slot2>=0&&Array.isArray(d.d2)&&!G.ps[g.slot2].ai){const j=inp[g.slot2];j.dx=Math.max(-1,Math.min(1,d.d2[0]|0));j.dy=Math.max(-1,Math.min(1,d.d2[1]|0));if(typeof d.d2[2]==='number')j.bp=d.d2[2]}}}
 function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length&&!two){lobbyHost();return}
