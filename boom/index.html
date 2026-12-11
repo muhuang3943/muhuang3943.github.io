@@ -358,6 +358,15 @@ const slideFree=(X,Y)=>inB(X,Y)&&!G.map[Y*W+X]&&!bombAt(X,Y)&&!G.ps.some(q=>q.al
 function slideBombs(dt){for(const b of G.bombs){if(!b.sl)continue;b.sl.p+=dt*KICK_SPD;
   while(b.sl&&b.sl.p>=1){if(slideFree(b.x+b.sl.dx,b.y+b.sl.dy)){b.x+=b.sl.dx;b.y+=b.sl.dy;b.sl.p-=1;b.pass=new Set()}else b.sl=null}
   if(b.sl&&!slideFree(b.x+b.sl.dx,b.y+b.sl.dy))b.sl=null}}
+// 場上沒有可以炸的箱子時，每 4 秒從天上掉一個隨機道具到空地（地上最多 6 個），免得打不完
+const SKY_GAP=4,SKY_MAX=6,ITEM_W=[24,22,14,5,5,5,5,3];
+function skyItems(dt){if(G.map.some(v=>v===2||v===4)||G.reveal.length){G.skyT=0;return}
+  G.skyT=(G.skyT||0)+dt;if(G.skyT<SKY_GAP)return;G.skyT=0;
+  if(G.items.filter(v=>v>=0).length>=SKY_MAX)return;
+  const free=[];for(let j=0;j<W*H;j++){const x=j%W,y=(j/W)|0;if(!G.map[j]&&G.items[j]<0&&!bombAt(x,y)&&!G.fires[j]&&!G.ps.some(q=>q.alive&&Math.floor(q.x)===x&&Math.floor(q.y)===y))free.push(j)}
+  if(!free.length)return;const j=free[Math.floor(Math.random()*free.length)];
+  let r=Math.random()*ITEM_W.reduce((a,b)=>a+b),t=0;while(r>=ITEM_W[t]){r-=ITEM_W[t];t++}
+  G.items[j]=t;G.spill=G.spill||[];G.spill.push({j,fx:j%W+.5,fy:((j/W)|0)+.5-4,t0:performance.now()})}
 function placeBomb(p){const [x,y]=cellOf(p);{const o=bombAt(x,y);if(o&&!G.map[y*W+x]){throwBomb(p,o);return}}
   // 按一下丟一顆：剛在這格丟過，再按就再放一顆、馬上丟出去（走開這格就恢復正常放氣球）
   if(p.thrC===x+','+y&&!G.map[y*W+x]&&G.bombs.filter(b=>b.owner===p.id).length<p.max){const nb={x,y,t:FUSE,r:p.range,owner:p.id,pass:new Set([p.id])};G.bombs.push(nb);if(throwBomb(p,nb)===false)G.bombs.splice(G.bombs.indexOf(nb),1);return} 
@@ -399,7 +408,7 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
     if(p.trap<=0&&p.fly<=0&&G.items[j]>=0){const t=G.items[j]; // 坐魔毯在天上飛時吃不到道具
       G.items[j]=-1;if(t===0)p.max=Math.min(15,p.max+1);else if(t===1)p.range=Math.min(8,p.range+1);else if(t===2)p.spd=Math.min(5,p.spd+1);else if(t===3)p.inj=Math.min(3,p.inj+1);else if(t===4)p.fly=1;else if(t===7)p.kick=1;else if(t===6){p.owl=1;p.slow=0}else{p.slow=Math.random()<PIRATE_P?2:1;p.owl=0;if(p.slow===2)p.pirT=performance.now()}if(mySlots.includes(p.id))pickSnd(t);else sfx('item')}
   }
-  slideBombs(dt);
+  slideBombs(dt);skyItems(dt);
   for(const b of [...G.bombs]){b.t-=dt;if(b.t<=0)explode(b)}
   for(const b of G.bombs)for(const id of [...b.pass]){const q=G.ps[id];if(!q.alive||Math.abs(q.x-(b.x+.5))>=0.95||Math.abs(q.y-(b.y+.5))>=0.95)b.pass.delete(id)}
   for(let j=0;j<W*H;j++)if(G.fires[j]>0){G.fires[j]-=dt;if(G.fires[j]<=0){G.fires[j]=0;G.fdir[j]=0}}
@@ -607,7 +616,7 @@ function draw(now,dt){
     if(m===1)cx.drawImage(sprite(G.look[j]?'h2':'h'),X,Y,T,T);
     else if(m===2)cx.drawImage(sprite('s'),X,Y,T,T);
     else if(m===4){const a=G.pushA&&G.pushA.j===j?Math.max(0,1-(now-G.pushA.t0)/140):0;cx.drawImage(sprite('p'),X-(a?G.pushA.dx*T*a:0),Y-(a?G.pushA.dy*T*a:0),T,T)}
-    else if(G.items[j]>=0){const sp=G.spill&&G.spill.find(o=>o.j===j);if(sp){const k=(now-sp.t0)/450;if(k<0)continue;if(k<1){const im=ICON_IMG.balloon0,gx=(sp.fx+(x+.5-sp.fx)*k)*T,gy=(sp.fy+(y+.5-sp.fy)*k)*T-Math.sin(k*Math.PI)*T*1.6;if(im.complete)cx.drawImage(im,gx-T*.25,gy-T*.31,T*.5,T*.62);continue}}
+    else if(G.items[j]>=0){const sp=G.spill&&G.spill.find(o=>o.j===j);if(sp){const k=(now-sp.t0)/450;if(k<0)continue;if(k<1){const im=ICON_IMG[ITEM_KEYS[G.items[j]]]||ICON_IMG.balloon0,gx=(sp.fx+(x+.5-sp.fx)*k)*T,gy=(sp.fy+(y+.5-sp.fy)*k)*T-Math.sin(k*Math.PI)*T*1.6;if(im.complete)cx.drawImage(im,gx-T*.25,gy-T*.31,T*.5,T*.62);continue}}
       const b=Math.sin(now/250+j)*T*.04;cx.fillStyle='#fff';rr(X+T*.14,Y+T*.14+b,T*.72,T*.72,T*.2);cx.fill();
       const im=ICON_IMG[ITEM_KEYS[G.items[j]]],k=G.items[j]===0?.56:.5;if(im.complete)cx.drawImage(im,X+T/2-T*k/2,Y+T*.5-T*k/2*(G.items[j]===0?1.25:1)+b,T*k,T*k*(G.items[j]===0?1.25:1))}}
   // fire
@@ -801,6 +810,7 @@ function menu(){stopNet();G=null;MODE='solo';two=false;hud();resize();$('quit').
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
   <li><b style="font-weight:400">撿尾刀模式</b>（可以開關）：有人出局時，他能放幾顆氣球，就噴出幾個${ic('balloon0',14)}散落在地圖上給別人撿（火力和鞋子不會噴）</li>
   <li><b style="font-weight:400">大亂鬥模式</b>（可以開關）：還沒爆的氣球不管是誰的，面向它按一下就能抓起來丟；有藍色鞋子一樣可以踢</li>
+  <li>場上的箱子都炸光了以後，每 4 秒會從天上掉一個隨機道具到空地（地上最多 6 個）</li>
   <li>最多 6 個人一起玩，可以選要不要電腦補人；連線時一台電腦也可以 2 個人玩（1P：WASD + 空白鍵，2P：方向鍵 + Enter）</li>
   </ul>
 `);
