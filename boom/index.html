@@ -906,7 +906,11 @@ musBtn();$('mus').addEventListener('pointerup',e=>{e.stopPropagation();musOn=!mu
 $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？'))menu()});
 
 /* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
-const PFX='dogbomb-v1-';let peer=null,conn=null,code='',hostCh=-1,hostCh2=-1,hostTeam2=1,lastSend=0,netTimer=0;
+const PFX='dogbomb-v1-';
+// relay servers: when two phones can't reach each other directly (often on 4G), the data goes through a TURN relay
+const PEER_OPT={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};let peer=null,conn=null,code='',hostCh=-1,hostCh2=-1,hostTeam2=1,lastSend=0,netTimer=0;
 let guests=[];                         // host side: [{c,ch,slot,tm}] in join order
 let lobbyBrawl=false,lobbyDrop=false,lobbyFill=4,lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
 let lobbyChars=[],picking=false,pendCh=-1,myCh=-1,myCh2=-1,myTeam2=1; // guest side
@@ -926,7 +930,7 @@ function bcast(o){guests.forEach(g=>{if(g.c.open)try{g.c.send(o)}catch(e){}})}
 const inLobby=()=>MODE==='host'&&(!G||G.phase==='end');
 function createRoom(tries){stopNet();MODE='host';mySlots=[0];teamMode=false;hostTeam=0;two=false;hostCh2=-1;hostTeam2=1;code=String(1000+Math.floor(Math.random()*9000));
   show(`<h2>建立房間中…</h2><div class="st">請稍等</div>`);
-  peer=new Peer(PFX+code);
+  peer=new Peer(PFX+code,PEER_OPT);
   peer.on('open',()=>lobbyHost());
   peer.on('connection',c=>{
     c.on('open',()=>{
@@ -1009,15 +1013,16 @@ function joinScreen(){MODE='guest';
   $('ok').onclick=()=>{if(i.value.length===4)joinRoom(i.value);else $('msg').textContent='請輸入 4 個數字'};$('bm').onclick=menu}
 function joinRoom(c,tries=0){stopNet();MODE='guest';code=c;mySlots=[1];myCh=-1;myCh2=-1;two=false;pendCh=-1;picking=false;
   show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}${tries?`（再試第 ${tries} 次）`:''}</div>`);
-  peer=new Peer();let done=false,ok=false;
-  const retry=e=>{if(MODE!=='guest'||done)return;done=true;clearTimeout(netTimer);if(tries<3&&(!e||e.type==='peer-unavailable'||e.type==='network'))setTimeout(()=>{if(MODE==='guest'&&!G)joinRoom(c,tries+1)},1500);else netFail(e)}; // 找不到就多試幾次（房主可能剛好切出去）
-  netTimer=setTimeout(()=>retry({type:'peer-unavailable'}),12000);
-  peer.on('open',()=>{conn=peer.connect(PFX+c,{serialization:'json',reliable:true});
+  peer=new Peer(PEER_OPT);let done=false,ok=false,stage=0; // stage 1 = reached the pairing server, 2 = asked the room
+  const retry=e=>{if(MODE!=='guest'||done)return;done=true;clearTimeout(netTimer);if(e&&e.type==='timeout')e={type:stage<1?'server':'ice'};if(tries<3&&e.type==='peer-unavailable')setTimeout(()=>{if(MODE==='guest'&&!G)joinRoom(c,tries+1)},1500);else netFail(e)}; // 找不到就多試幾次（房主可能剛好切出去）
+  netTimer=setTimeout(()=>retry({type:'timeout'}),20000);
+  peer.on('open',()=>{stage=1;conn=peer.connect(PFX+c,{serialization:'json',reliable:true});
     conn.on('open',()=>{done=true;ok=true;clearTimeout(netTimer)});conn.on('data',onGuestData);
     conn.on('close',()=>{if(MODE!=='guest'||!ok)return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})});
   const me=peer;peer.on('error',e=>{if(peer!==me)return;if(!done)retry(e);else if(ok)netFail(e)});
 }
-function netFail(e){const nf=e&&e.type==='peer-unavailable';stopNet();
+function netFail(e){const nf=e&&e.type==='peer-unavailable',ty=e&&e.type;stopNet();
+  if(ty==='server'||ty==='ice'||ty==='network'||ty==='server-error'||ty==='socket-error'){show(`<h2>${ty==='ice'?'找到房間了，但接不起來':'連不到配對伺服器'}</h2><p>${ty==='ice'?'兩支手機之間接不通，用 4G 時常發生。<br>請兩支手機都連同一個 Wi-Fi 再試一次。':'可能是網路不穩，或免費的配對伺服器暫時故障。<br>請換個網路（Wi-Fi／4G）或等一下再試。'}</p><div class="st">（代碼：${ty}）</div><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu;return}
   show(`<h2>${nf?'找不到房間':'連線失敗'}</h2><p>${nf?'請確認房間號對不對。<br>房主的手機要停在房間畫面，不要切到別的 App 或鎖螢幕（iPhone 一切出去房間就會暫停）。':'請確認網路正常，再試一次。'}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
 function guestMsg(t,p){stopNet();MODE='solo';show(`<h2>${t}</h2><p>${p}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
 function guestPick(){picking=true;pickScreen(1,lobbyChars,ch=>{
