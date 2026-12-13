@@ -51,7 +51,6 @@ body.land .chip b{font-size:12px}body.land .chip i{font-size:9px}
 body.land #stage{grid-column:2;grid-row:1/3;margin:0}
 body.land #pad{grid-column:1;grid-row:2;align-self:end;justify-self:center;margin-bottom:4px}
 body.land #bombBtn{grid-column:3;grid-row:2;align-self:end;justify-self:center;margin-bottom:10px}
-body.touch.land #quit{position:fixed;left:auto;right:max(10px,env(safe-area-inset-right));top:auto;bottom:max(130px,32%)}
 /* computer, wide screen: player cards on both sides so the map can use the full height */
 body.dside{display:grid;grid-template-columns:200px 1fr 200px;grid-template-rows:1fr auto;column-gap:12px}
 body.dside #hud{display:contents}
@@ -73,15 +72,15 @@ body.touch #ctl{display:flex}
 #bombBtn.mash{background:#e5484d;font-size:26px;animation:mashp .35s infinite alternate}@keyframes mashp{from{scale:1}to{scale:1.12}}
 #keys{flex:none;text-align:center;font-size:12px;color:#2f5a1f;padding-top:6px}
 body.touch #keys{display:none}
-#quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
-body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% + 21px);bottom:118px;width:34px;height:34px}
-#mus,#sfxb{position:absolute;top:4px;right:42px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0}#mus svg,#sfxb svg{display:block;margin:auto}#sfxb{right:80px}
-#micb{position:absolute;top:4px;right:118px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0 9px 0 6px;font:13px HuninnLocal,sans-serif;align-items:center;gap:2px;white-space:nowrap}
-#micb.off{color:#c0392b}#micb.talk{box-shadow:0 0 0 3px #5fd68a}
-body.touch #micb{position:fixed;top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:158px;height:34px}
-body.touch.land #micb{left:max(10px,env(safe-area-inset-left));transform:none;bottom:168px}
-body.touch #mus,body.touch #sfxb{position:fixed;top:auto;right:auto;left:calc(50% - 17px);bottom:118px;width:34px;height:34px}body.touch #sfxb{left:calc(50% - 55px)}
-body.touch.land #mus,body.touch.land #sfxb{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(130px,32%) + 44px)}body.touch.land #sfxb{bottom:calc(max(130px,32%) + 88px)}
+#tools{position:absolute;top:4px;right:4px;display:flex;gap:6px;z-index:5;align-items:center;justify-content:flex-end}
+#tools .ic{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#7a6658;padding:0;display:none;font-size:16px;flex:none}
+#tools svg{display:block;margin:auto}
+#micb{display:none;align-items:center;gap:1px;height:32px;border-radius:16px;background:rgba(255,255,255,.85);padding:0 3px 0 6px;color:#7a6658;flex:none}
+#micb button{border:0;background:none;font:13px HuninnLocal,sans-serif;color:#7a6658;padding:4px 7px;border-radius:12px;white-space:nowrap}
+#micb button.on{background:#ff7aa8;color:#fff}#micb button.on.x{background:#8a7b70}#micb button:disabled{opacity:.3}
+#micb.talk{box-shadow:0 0 0 3px #5fd68a}
+body.touch #tools{position:static;flex:none;flex-wrap:wrap;max-width:620px;width:100%;margin:6px auto 0}
+body.touch.land #tools{margin:2px 0 0;width:auto}
 #ov{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(40,60,30,.35);z-index:10}
 #ov.hide{display:none}
 .card{background:var(--cream);border-radius:22px;padding:18px 16px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.18);max-height:100%;overflow:auto}
@@ -122,7 +121,7 @@ body.touch.land #mus,body.touch.land #sfxb{left:auto;right:max(10px,env(safe-are
 </head>
 <body>
 <div id="hud"></div>
-<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button><button id="mus" aria-label="音樂"></button><button id="sfxb" aria-label="音效"></button><button id="micb" aria-label="語音"></button></div>
+<div id="stage"><canvas id="cv"></canvas><div id="tools"><div id="micb" aria-label="語音"></div><button class="ic" id="sfxb" aria-label="音效"></button><button class="ic" id="mus" aria-label="音樂"></button><button class="ic" id="quit" aria-label="離開">✕</button></div></div>
 <div id="ctl">
   <div id="pad"><div style="left:50px;top:0">▲</div><div style="left:0;top:50px">◀</div><div style="left:100px;top:50px">▶</div><div style="left:50px;top:100px">▼</div></div>
   <button id="bombBtn" aria-label="放氣球"><svg viewBox="0 0 64 64" width="58" height="58" style="display:block;margin:4px auto 0"><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#fff"/></svg></button>
@@ -575,12 +574,16 @@ let CW=0,CHt=0,camX=0,camY=0,camG=null;
 function resize(){
   const tl=isTouch&&MODE!=='local2'; // two players on one keyboard: no on-screen buttons
   document.body.classList.toggle('touch',tl);document.body.classList.toggle('land',tl&&innerWidth>innerHeight);document.body.classList.toggle('dside',!tl&&!!G&&innerWidth>=innerHeight*1.3);
-  const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
+  placeTools();const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
   T=Math.max(8,Math.floor(Math.min(aw/W,ah/(H+PADT)))); // always fit the whole map
   DPR=Math.min(2,window.devicePixelRatio||1);
   CW=Math.min(aw,T*W);CHt=Math.min(ah,Math.round(T*(H+PADT)));
   cv.style.width=CW+'px';cv.style.height=CHt+'px';cv.width=Math.round(CW*DPR);cv.height=Math.round(CHt*DPR);camG=null;
 }
+// the sound / voice / quit buttons: top-right of the map on computers; on phones under the player cards (away from the arrow pad)
+function placeTools(){const t=$('tools'),b=document.body.classList;
+  if(b.contains('touch')&&!b.contains('land')){if(t.previousElementSibling!==$('hud'))$('hud').after(t);return}
+  const par=b.contains('touch')&&$('hud').querySelector('.gr')||$('stage');if(t.parentNode!==par)par.appendChild(t)}
 function camera(dt){ // keep the player on this device in view
   const BW=W*T,BH=(H+PADT)*T;
   const me=G&&(G.ps.find(p=>mySlots.includes(p.id)&&p.alive)||G.ps.find(p=>mySlots.includes(p.id)&&!p.alive&&performance.now()-p.dieT<1500)||G.ps.find(p=>p.alive));
@@ -715,7 +718,7 @@ function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
     $('hud').classList.toggle('many',G.ps.length>4);$('hud').style.gridTemplateColumns=`repeat(${Math.max(1,L.length)},minmax(0,1fr)) auto repeat(${Math.max(1,Rt.length)},minmax(0,1fr))`;
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(DUO()?(pl(p.id)):'你'):G.teams?(DUO()?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
       return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}${G.brawl?` 💥${p.kills}`:''}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}${p.kick?` ${ic('kick',14)}`:''}</i></div></div>`};
-    $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`}
+    $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`;placeTools()}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
 /* ---------- input ---------- */
@@ -909,11 +912,10 @@ function showResult(){if(!G)return;
   $('again').onclick=()=>{if(MODE==='host'){hostStart()}else startLocal(slotChars.slice(0,humanSlots))};$('bm').onclick=menu;
   if($('room'))$('room').onclick=()=>{G=null;hud();$('quit').style.display='none';lobbyHost()};
 }
-$('micb').addEventListener('pointerup',e=>{e.stopPropagation();
-  if(!vStream){vAsked=false;voiceStart();return}
-  // 全體 → 隊友 → 關 (各自對戰: 開 ↔ 關)
-  if(!vOn){vOn=true;vChan='all'}else if(vChan==='all'&&vMd)vChan='team';else vOn=false;
-  localStorage.setItem('boomMic',vOn?'1':'0');localStorage.setItem('boomChan',vChan);voiceGate()});
+$('micb').addEventListener('pointerup',e=>{e.stopPropagation();const v=e.target.closest('button')?.dataset.v;if(!v)return;
+  if(v==='ask'){vAsked=false;voiceStart();return}
+  vOn=v!=='off';if(v!=='off')vChan=v;localStorage.setItem('boomMic',vOn?'1':'0');localStorage.setItem('boomChan',vChan);voiceGate()}); // 全體／隊友／關
+setInterval(()=>{if(vOk()&&vRoster.length)voiceSync()},4000);
 addEventListener('pointerdown',()=>{if(!vNeedPlay)return;vNeedPlay=false;Object.values(vCalls).forEach(e=>{if(e.au)e.au.play().catch(()=>{vNeedPlay=true})})},true);
 $('sfxb').addEventListener('pointerup',e=>{e.stopPropagation();sfxOn=!sfxOn;localStorage.setItem('boomSfx',sfxOn?'1':'0');musBtn();if(sfxOn)try{ac()}catch(_){}});
 musBtn();$('mus').addEventListener('pointerup',e=>{e.stopPropagation();musOn=!musOn;localStorage.setItem('boomMusic',musOn?'1':'0');musBtn();if(musOn)try{ac()}catch(_){}});
@@ -930,40 +932,46 @@ const vOk=()=>(MODE==='host'||MODE==='guest')&&peer&&!peer.destroyed&&peer.open&
 function voiceStart(){if(!vOk()||vStream||vAsked)return;vAsked=true;
   if(!peer._vh){peer._vh=1;peer.on('call',voiceAnswer)}
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
-    .then(st=>{if(!vOk()){st.getTracks().forEach(t=>t.stop());return}vStream=st;vDenied=false;voiceMeter();voiceMine();voiceSync()})
+    .then(st=>{if(!vOk()){st.getTracks().forEach(t=>t.stop());return}vStream=st;vDenied=false;voiceMeter();voiceUpgrade();voiceMine();voiceSync()})
     .catch(()=>{vDenied=true;voiceMine();voiceSync()})}
 // tell the host whether I have a mic (the host keeps the list of who is in the room)
 function voiceMine(){if(MODE==='guest'){try{conn&&conn.open&&conn.send({t:'vm',m:vStream?1:0})}catch(_){}}else voiceRoster()}
 function voiceRoster(){if(MODE!=='host'||!peer||!peer.open)return;
   vRoster=[{id:peer.id,tm:hostTeam,m:vStream?1:0},...guests.filter(g=>g.c&&!g.c.relay&&g.c.peer).map(g=>({id:g.c.peer,tm:g.tm,m:g.vm?1:0}))];vMd=!!teamMode;
   bcast({t:'vr',r:vRoster,md:vMd?1:0});voiceSync()}
+// before the mic is allowed (or if it never is) each call sends silence; when the mic arrives it is swapped in without calling again
+let vSilent=null;function voiceSrc(){if(vStream)return vStream.clone();try{if(!vSilent)vSilent=ac().createMediaStreamDestination().stream;return vSilent.clone()}catch(_){return null}}
 function voiceAnswer(c){if(!vOk()){try{c.close()}catch(_){}return}if(vCalls[c.peer])voiceDrop(c.peer);
-  const cl=vStream?vStream.clone():null;c.answer(cl||undefined);voiceHook(c,cl);voiceGate()}
-function voiceHook(c,cl){const e={c,cl,au:null};vCalls[c.peer]=e;
+  const cl=voiceSrc();c.answer(cl||undefined);voiceHook(c,cl,!vStream);voiceGate()}
+function voiceUpgrade(){if(!vStream)return;for(const e of Object.values(vCalls)){if(!e.silent)continue;try{const pc=e.c.peerConnection,sd=pc&&pc.getSenders().find(x=>!x.track||x.track.kind==='audio');if(!sd)continue;
+  const cl=vStream.clone();sd.replaceTrack(cl.getAudioTracks()[0]);if(e.cl)e.cl.getTracks().forEach(t=>t.stop());e.cl=cl;e.silent=false}catch(_){}}voiceGate()}
+function voiceHook(c,cl,silent){const e={c,cl,au:null,silent:!!silent};vCalls[c.peer]=e;
   c.on('stream',rs=>{if(vCalls[c.peer]!==e)return;if(!e.au){e.au=document.createElement('audio');e.au.autoplay=true;e.au.setAttribute('playsinline','');e.au.style.display='none';document.body.appendChild(e.au)}
     e.au.srcObject=rs;const pr=e.au.play();if(pr&&pr.catch)pr.catch(()=>{vNeedPlay=true})});
   const lost=()=>{if(vCalls[c.peer]!==e)return;voiceDrop(c.peer);setTimeout(()=>{if(vOk())voiceSync()},3000)};c.on('close',lost);c.on('error',lost)}
 function voiceDrop(id){const e=vCalls[id];if(!e)return;delete vCalls[id];try{e.c.close()}catch(_){}if(e.cl)e.cl.getTracks().forEach(t=>t.stop());if(e.au){e.au.srcObject=null;e.au.remove()}}
 function voiceSync(){if(!vOk()){voiceStop();return}const my=peer.id;
   for(const id of Object.keys(vCalls))if(!vRoster.some(r=>r.id===id))voiceDrop(id);
-  if(vStream)for(const [id,e] of Object.entries(vCalls))if(!e.cl)voiceDrop(id); // I got a mic after this call started: call again so they hear me
-  // one call per pair: whoever has a mic calls; if both do, the smaller id calls
-  for(const r of vRoster){if(r.id===my||vCalls[r.id]||!vStream||(r.m&&my>r.id))continue;
-    const cl=vStream.clone();let c;try{c=peer.call(r.id,cl)}catch(_){c=null}if(!c){cl.getTracks().forEach(t=>t.stop());continue}voiceHook(c,cl)}
+  for(const [id,e] of Object.entries(vCalls)){const st=e.c.peerConnection&&e.c.peerConnection.connectionState;if(st==='failed'||st==='closed')voiceDrop(id)} // dead link: make it again
+  // one call per pair: the smaller id calls
+  for(const r of vRoster){if(r.id===my||vCalls[r.id]||my>r.id)continue;
+    const cl=voiceSrc();if(!cl)continue;let c;try{c=peer.call(r.id,cl)}catch(_){c=null}if(!c){cl.getTracks().forEach(t=>t.stop());continue}voiceHook(c,cl,!vStream)}
+  voiceUpgrade();
   voiceGate()}
 // who hears me: 全體 = everyone, 隊友 = only my team (in 各自對戰 there are no teams, so it is everyone), 關 = nobody
 function voiceGate(){const me=vRoster.find(r=>r.id===(peer&&peer.id));
   for(const [id,e] of Object.entries(vCalls)){if(!e.cl)continue;const r=vRoster.find(x=>x.id===id);
     const on=vOn&&(vChan==='all'||!vMd||(me&&r&&me.tm===r.tm));e.cl.getAudioTracks().forEach(t=>t.enabled=on)}}
-function voiceStop(){Object.keys(vCalls).forEach(voiceDrop);if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vAsked=false;vRoster=[];vAn=null}
+function voiceStop(){vSilent=null;Object.keys(vCalls).forEach(voiceDrop);if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vAsked=false;vRoster=[];vAn=null}
 // a green ring on the button while your own mic hears you
 function voiceMeter(){try{const a=ac(),src=a.createMediaStreamSource(vStream);vAn=a.createAnalyser();vAn.fftSize=512;src.connect(vAn)}catch(_){vAn=null}}
 const MIC_SVG=on=>`<svg viewBox="0 0 24 24" width="17" height="17"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>${on?'':'<path d="M4 4l16 16" stroke="#e5484d" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
 let micKey='';const vBuf=new Uint8Array(512);
 function micUi(md){const b=$('micb'),show=md==='block'&&vOk();b.style.display=show?'flex':'none';if(!show)return;
-  const off=!vStream||!vOn,lab=vDenied?'麥克風沒開':!vStream?'語音…':!vOn?'關':(vChan==='team'&&vMd?'隊友':'全體'),k=lab+off;
-  if(k!==micKey){micKey=k;b.innerHTML=MIC_SVG(!off)+lab;b.classList.toggle('off',off)}
-  let talk=false;if(vAn&&!off){vAn.getByteTimeDomainData(vBuf);let m=0;for(let i=0;i<vBuf.length;i+=4)m=Math.max(m,Math.abs(vBuf[i]-128));talk=m>18}b.classList.toggle('talk',talk)}
+  const cur=!vStream?'':!vOn?'off':vChan==='team'&&vMd?'team':'all',k=cur+vDenied+vMd;
+  if(k!==micKey){micKey=k;b.innerHTML=MIC_SVG(cur&&cur!=='off')+(!vStream?`<button data-v="ask">${vDenied?'麥克風沒開':'語音…'}</button>`:
+    `<button data-v="all" class="${cur==='all'?'on':''}">全體</button><button data-v="team" class="${cur==='team'?'on':''}" ${vMd?'':'disabled'}>隊友</button><button data-v="off" class="x ${cur==='off'?'on':''}">關</button>`)}
+  let talk=false;if(vAn&&cur&&cur!=='off'){vAn.getByteTimeDomainData(vBuf);let m=0;for(let i=0;i<vBuf.length;i+=4)m=Math.max(m,Math.abs(vBuf[i]-128));talk=m>18}b.classList.toggle('talk',talk)}
 /* backup relay: if the two phones can't link up directly (common on 4G), messages go through a free public MQTT server instead.
    A relay link looks like a PeerJS connection: on('open'|'data'|'close'), send(), close(), open. */
 const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],RT='dogbomb-v1/';let relays=[];
