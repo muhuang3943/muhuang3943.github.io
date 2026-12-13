@@ -74,10 +74,10 @@ body.touch #ctl{display:flex}
 #keys{flex:none;text-align:center;font-size:12px;color:#2f5a1f;padding-top:6px}
 body.touch #keys{display:none}
 #quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
-body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% + 2px);bottom:118px;width:34px;height:34px}
-#mus{position:absolute;top:4px;right:42px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0}#mus svg{display:block;margin:auto}
-body.touch #mus{position:fixed;top:auto;right:auto;left:calc(50% - 36px);bottom:118px;width:34px;height:34px}
-body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(130px,32%) + 44px)}
+body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% + 21px);bottom:118px;width:34px;height:34px}
+#mus,#sfxb{position:absolute;top:4px;right:42px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0}#mus svg,#sfxb svg{display:block;margin:auto}#sfxb{right:80px}
+body.touch #mus,body.touch #sfxb{position:fixed;top:auto;right:auto;left:calc(50% - 17px);bottom:118px;width:34px;height:34px}body.touch #sfxb{left:calc(50% - 55px)}
+body.touch.land #mus,body.touch.land #sfxb{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(130px,32%) + 44px)}body.touch.land #sfxb{bottom:calc(max(130px,32%) + 88px)}
 #ov{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(40,60,30,.35);z-index:10}
 #ov.hide{display:none}
 .card{background:var(--cream);border-radius:22px;padding:18px 16px;max-width:420px;width:100%;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.18);max-height:100%;overflow:auto}
@@ -118,7 +118,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 </head>
 <body>
 <div id="hud"></div>
-<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button><button id="mus" aria-label="音樂"></button></div>
+<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button><button id="mus" aria-label="音樂"></button><button id="sfxb" aria-label="音效"></button></div>
 <div id="ctl">
   <div id="pad"><div style="left:50px;top:0">▲</div><div style="left:0;top:50px">◀</div><div style="left:100px;top:50px">▶</div><div style="left:50px;top:100px">▼</div></div>
   <button id="bombBtn" aria-label="放氣球"><svg viewBox="0 0 64 64" width="58" height="58" style="display:block;margin:4px auto 0"><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#fff"/></svg></button>
@@ -754,7 +754,7 @@ function ac(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(A
 ['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{try{ac()}catch(e){}},{capture:true}));
 
 /* ---------- background music: an original tense loop, made in the browser (no files) ---------- */
-let musOn=localStorage.getItem('boomMusic')!=='0',musOut=null,musNext=0,musStep=0,NOISE=null;
+let sfxOn=localStorage.getItem('boomSfx')!=='0',musOn=localStorage.getItem('boomMusic')!=='0',musOut=null,musNext=0,musStep=0,NOISE=null;
 const mtof=n=>440*Math.pow(2,(n-69)/12);
 function mTone(type,n,t,d,v){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(mtof(n),t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g);g.connect(musOut);o.start(t);o.stop(t+d+.02)}
 function mNoise(t,d,v,hp){if(!NOISE){NOISE=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const a=NOISE.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
@@ -794,12 +794,14 @@ function musTick(){
   if(musNext<AC.currentTime){musNext=AC.currentTime+.05;if(G.phase==='count')musStep=0}
   while(musNext<AC.currentTime+.15){mStep(musStep,musNext,sp,hurry);musStep=(musStep+1)&63;musNext+=sp}}
 const NOTE_SVG=on=>`<svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 18V6l11-2v12" fill="none" stroke="#7a6658" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#7a6658"/><circle cx="17.5" cy="16" r="2.8" fill="#7a6658"/>${on?'':'<path d="M3 3l18 18" stroke="#e5484d" stroke-width="2.6" stroke-linecap="round"/>'}</svg>`;
-function musBtn(){$('mus').innerHTML=NOTE_SVG(musOn)}
+function musBtn(){$('mus').innerHTML=NOTE_SVG(musOn);$('sfxb').innerHTML=SPK_SVG(sfxOn)}
+// speaker icon for the sound-effects switch (music has its own note button)
+const SPK_SVG=on=>`<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#7a6658" stroke="#7a6658" stroke-width="1.6" stroke-linejoin="round"/>${on?'<path d="M16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.8 3 2.8 8 0 11" fill="none" stroke="#7a6658" stroke-width="2" stroke-linecap="round"/>':'<path d="M16 9l5 6M21 9l-5 6" stroke="#e5484d" stroke-width="2.2" stroke-linecap="round"/>'}</svg>`;
 // 撿到道具的提示音：叮叮叮往上（烏龜是低一點的「咚咚」）
-function pickSnd(t){try{ac();const t0=AC.currentTime,N=t===5?[392,330]:t===3?[784,988,1319]:[880,1109,1319,1760];
+function pickSnd(t){if(!sfxOn)return;try{ac();const t0=AC.currentTime,N=t===5?[392,330]:t===3?[784,988,1319]:[880,1109,1319,1760];
   N.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=t===5?'square':'triangle';o.connect(g);g.connect(AC.destination);const st=t0+i*.07;
     o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(t===5?.06:.14,st+.01);g.gain.exponentialRampToValueAtTime(0.001,st+.18);o.start(st);o.stop(st+.2)})}catch(e){}}
-function sfx(k){try{if(MODE==='guest'&&!k.startsWith('g'))return;ac();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+function sfx(k){if(!sfxOn)return;try{if(MODE==='guest'&&!k.startsWith('g'))return;ac();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
   const P={put:[300,200,.08,'square',.05],boom:[120,40,.35,'sawtooth',.12],item:[660,990,.15,'triangle',.1],trap:[500,250,.3,'sine',.12],free:[400,900,.25,'triangle',.1],fall:[200,90,.12,'square',.05],out:[300,80,.5,'square',.06],go:[520,780,.25,'triangle',.1]}[k.replace(/^g/,'')];
   if(!P)return;o.type=P[3];o.frequency.setValueAtTime(P[0],t);o.frequency.exponentialRampToValueAtTime(P[1],t+P[2]);g.gain.setValueAtTime(P[4],t);g.gain.exponentialRampToValueAtTime(0.001,t+P[2]);o.start(t);o.stop(t+P[2]+.02)}catch(e){}}
 
@@ -903,6 +905,7 @@ function showResult(){if(!G)return;
   $('again').onclick=()=>{if(MODE==='host'){hostStart()}else startLocal(slotChars.slice(0,humanSlots))};$('bm').onclick=menu;
   if($('room'))$('room').onclick=()=>{G=null;hud();$('quit').style.display='none';lobbyHost()};
 }
+$('sfxb').addEventListener('pointerup',e=>{e.stopPropagation();sfxOn=!sfxOn;localStorage.setItem('boomSfx',sfxOn?'1':'0');musBtn();if(sfxOn)try{ac()}catch(_){}});
 musBtn();$('mus').addEventListener('pointerup',e=>{e.stopPropagation();musOn=!musOn;localStorage.setItem('boomMusic',musOn?'1':'0');musBtn();if(musOn)try{ac()}catch(_){}});
 $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？'))menu()});
 
@@ -1111,7 +1114,7 @@ function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(MODE==='guest'){if(G){guestSelf(dt);G.ps.forEach(p=>{if(p.tx_!==undefined&&!(p.id===mySlots[0]&&G.phase==='play'&&p.alive)){p.x+=(p.tx_-p.x)*Math.min(1,dt*18);p.y+=(p.ty_-p.y)*Math.min(1,dt*18)}});const me_=G.ps[mySlots[0]];if(now-lastIn>(me_&&me_.moving?40:150))sendInput()}}
   else{acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}if(MODE==='host')sendState(false)}
-  draw(now,dt);hud();mashUi();pageBg();try{musTick()}catch(e){}const md=$('quit').style.display;if($('mus').style.display!==md)$('mus').style.display=md;requestAnimationFrame(frame)}
+  draw(now,dt);hud();mashUi();pageBg();try{musTick()}catch(e){}const md=$('quit').style.display;if($('mus').style.display!==md){$('mus').style.display=md;$('sfxb').style.display=md}requestAnimationFrame(frame)}
 // the page around the map takes the level's colours
 let bgLv=-2;
 function pageBg(){const lv=G?G.lv:-1;if(lv===bgLv)return;bgLv=lv;const L=LEVELS[lv],dark=L&&(L.t==='stars'||L.t==='fire');
