@@ -76,6 +76,10 @@ body.touch #keys{display:none}
 #quit{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);font-size:16px;color:#7a6658;display:none;z-index:5}
 body.touch #quit{position:fixed;top:auto;right:auto;left:calc(50% + 21px);bottom:118px;width:34px;height:34px}
 #mus,#sfxb{position:absolute;top:4px;right:42px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0}#mus svg,#sfxb svg{display:block;margin:auto}#sfxb{right:80px}
+#micb{position:absolute;top:4px;right:118px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.8);color:#7a6658;display:none;z-index:5;padding:0 9px 0 6px;font:13px HuninnLocal,sans-serif;align-items:center;gap:2px;white-space:nowrap}
+#micb.off{color:#c0392b}#micb.talk{box-shadow:0 0 0 3px #5fd68a}
+body.touch #micb{position:fixed;top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:158px;height:34px}
+body.touch.land #micb{left:max(10px,env(safe-area-inset-left));transform:none;bottom:168px}
 body.touch #mus,body.touch #sfxb{position:fixed;top:auto;right:auto;left:calc(50% - 17px);bottom:118px;width:34px;height:34px}body.touch #sfxb{left:calc(50% - 55px)}
 body.touch.land #mus,body.touch.land #sfxb{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(130px,32%) + 44px)}body.touch.land #sfxb{bottom:calc(max(130px,32%) + 88px)}
 #ov{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(40,60,30,.35);z-index:10}
@@ -118,7 +122,7 @@ body.touch.land #mus,body.touch.land #sfxb{left:auto;right:max(10px,env(safe-are
 </head>
 <body>
 <div id="hud"></div>
-<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button><button id="mus" aria-label="音樂"></button><button id="sfxb" aria-label="音效"></button></div>
+<div id="stage"><canvas id="cv"></canvas><button id="quit" aria-label="離開">✕</button><button id="mus" aria-label="音樂"></button><button id="sfxb" aria-label="音效"></button><button id="micb" aria-label="語音"></button></div>
 <div id="ctl">
   <div id="pad"><div style="left:50px;top:0">▲</div><div style="left:0;top:50px">◀</div><div style="left:100px;top:50px">▶</div><div style="left:50px;top:100px">▼</div></div>
   <button id="bombBtn" aria-label="放氣球"><svg viewBox="0 0 64 64" width="58" height="58" style="display:block;margin:4px auto 0"><path d="M32 58 C12 44 4 33 4 21 C4 11 11 4 20 4 C26 4 30 8 32 12 C34 8 38 4 44 4 C53 4 60 11 60 21 C60 33 52 44 32 58Z" fill="#fff"/></svg></button>
@@ -905,12 +909,61 @@ function showResult(){if(!G)return;
   $('again').onclick=()=>{if(MODE==='host'){hostStart()}else startLocal(slotChars.slice(0,humanSlots))};$('bm').onclick=menu;
   if($('room'))$('room').onclick=()=>{G=null;hud();$('quit').style.display='none';lobbyHost()};
 }
+$('micb').addEventListener('pointerup',e=>{e.stopPropagation();
+  if(!vStream){vAsked=false;voiceStart();return}
+  // 全體 → 隊友 → 關 (各自對戰: 開 ↔ 關)
+  if(!vOn){vOn=true;vChan='all'}else if(vChan==='all'&&vMd)vChan='team';else vOn=false;
+  localStorage.setItem('boomMic',vOn?'1':'0');localStorage.setItem('boomChan',vChan);voiceGate()});
+addEventListener('pointerdown',()=>{if(!vNeedPlay)return;vNeedPlay=false;Object.values(vCalls).forEach(e=>{if(e.au)e.au.play().catch(()=>{vNeedPlay=true})})},true);
 $('sfxb').addEventListener('pointerup',e=>{e.stopPropagation();sfxOn=!sfxOn;localStorage.setItem('boomSfx',sfxOn?'1':'0');musBtn();if(sfxOn)try{ac()}catch(_){}});
 musBtn();$('mus').addEventListener('pointerup',e=>{e.stopPropagation();musOn=!musOn;localStorage.setItem('boomMusic',musOn?'1':'0');musBtn();if(musOn)try{ac()}catch(_){}});
 $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？'))menu()});
 
 /* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
 const PFX='dogbomb-v1-';
+/* ---------- voice chat: every two phones in the room get a direct voice call (PeerJS media).
+   The mic stays on during the game; the button switches 全體 (everyone hears you) → 隊友 (only your team) → 關.
+   Each call gets its own copy of the mic track, so who hears you is decided per call. Not available through the backup relay. */
+let vStream=null,vAsked=false,vDenied=false,vRoster=[],vMd=false,vCalls={},vNeedPlay=false,vLevel=0,vAn=null;
+let vOn=localStorage.getItem('boomMic')!=='0',vChan=localStorage.getItem('boomChan')==='team'?'team':'all';
+const vOk=()=>(MODE==='host'||MODE==='guest')&&peer&&!peer.destroyed&&peer.open&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+function voiceStart(){if(!vOk()||vStream||vAsked)return;vAsked=true;
+  if(!peer._vh){peer._vh=1;peer.on('call',voiceAnswer)}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
+    .then(st=>{if(!vOk()){st.getTracks().forEach(t=>t.stop());return}vStream=st;vDenied=false;voiceMeter();voiceMine();voiceSync()})
+    .catch(()=>{vDenied=true;voiceMine();voiceSync()})}
+// tell the host whether I have a mic (the host keeps the list of who is in the room)
+function voiceMine(){if(MODE==='guest'){try{conn&&conn.open&&conn.send({t:'vm',m:vStream?1:0})}catch(_){}}else voiceRoster()}
+function voiceRoster(){if(MODE!=='host'||!peer||!peer.open)return;
+  vRoster=[{id:peer.id,tm:hostTeam,m:vStream?1:0},...guests.filter(g=>g.c&&!g.c.relay&&g.c.peer).map(g=>({id:g.c.peer,tm:g.tm,m:g.vm?1:0}))];vMd=!!teamMode;
+  bcast({t:'vr',r:vRoster,md:vMd?1:0});voiceSync()}
+function voiceAnswer(c){if(!vOk()){try{c.close()}catch(_){}return}if(vCalls[c.peer])voiceDrop(c.peer);
+  const cl=vStream?vStream.clone():null;c.answer(cl||undefined);voiceHook(c,cl);voiceGate()}
+function voiceHook(c,cl){const e={c,cl,au:null};vCalls[c.peer]=e;
+  c.on('stream',rs=>{if(vCalls[c.peer]!==e)return;if(!e.au){e.au=document.createElement('audio');e.au.autoplay=true;e.au.setAttribute('playsinline','');e.au.style.display='none';document.body.appendChild(e.au)}
+    e.au.srcObject=rs;const pr=e.au.play();if(pr&&pr.catch)pr.catch(()=>{vNeedPlay=true})});
+  const lost=()=>{if(vCalls[c.peer]!==e)return;voiceDrop(c.peer);setTimeout(()=>{if(vOk())voiceSync()},3000)};c.on('close',lost);c.on('error',lost)}
+function voiceDrop(id){const e=vCalls[id];if(!e)return;delete vCalls[id];try{e.c.close()}catch(_){}if(e.cl)e.cl.getTracks().forEach(t=>t.stop());if(e.au){e.au.srcObject=null;e.au.remove()}}
+function voiceSync(){if(!vOk()){voiceStop();return}const my=peer.id;
+  for(const id of Object.keys(vCalls))if(!vRoster.some(r=>r.id===id))voiceDrop(id);
+  if(vStream)for(const [id,e] of Object.entries(vCalls))if(!e.cl)voiceDrop(id); // I got a mic after this call started: call again so they hear me
+  // one call per pair: whoever has a mic calls; if both do, the smaller id calls
+  for(const r of vRoster){if(r.id===my||vCalls[r.id]||!vStream||(r.m&&my>r.id))continue;
+    const cl=vStream.clone();let c;try{c=peer.call(r.id,cl)}catch(_){c=null}if(!c){cl.getTracks().forEach(t=>t.stop());continue}voiceHook(c,cl)}
+  voiceGate()}
+// who hears me: 全體 = everyone, 隊友 = only my team (in 各自對戰 there are no teams, so it is everyone), 關 = nobody
+function voiceGate(){const me=vRoster.find(r=>r.id===(peer&&peer.id));
+  for(const [id,e] of Object.entries(vCalls)){if(!e.cl)continue;const r=vRoster.find(x=>x.id===id);
+    const on=vOn&&(vChan==='all'||!vMd||(me&&r&&me.tm===r.tm));e.cl.getAudioTracks().forEach(t=>t.enabled=on)}}
+function voiceStop(){Object.keys(vCalls).forEach(voiceDrop);if(vStream)vStream.getTracks().forEach(t=>t.stop());vStream=null;vAsked=false;vRoster=[];vAn=null}
+// a green ring on the button while your own mic hears you
+function voiceMeter(){try{const a=ac(),src=a.createMediaStreamSource(vStream);vAn=a.createAnalyser();vAn.fftSize=512;src.connect(vAn)}catch(_){vAn=null}}
+const MIC_SVG=on=>`<svg viewBox="0 0 24 24" width="17" height="17"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>${on?'':'<path d="M4 4l16 16" stroke="#e5484d" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
+let micKey='';const vBuf=new Uint8Array(512);
+function micUi(md){const b=$('micb'),show=md==='block'&&vOk();b.style.display=show?'flex':'none';if(!show)return;
+  const off=!vStream||!vOn,lab=vDenied?'麥克風沒開':!vStream?'語音…':!vOn?'關':(vChan==='team'&&vMd?'隊友':'全體'),k=lab+off;
+  if(k!==micKey){micKey=k;b.innerHTML=MIC_SVG(!off)+lab;b.classList.toggle('off',off)}
+  let talk=false;if(vAn&&!off){vAn.getByteTimeDomainData(vBuf);let m=0;for(let i=0;i<vBuf.length;i+=4)m=Math.max(m,Math.abs(vBuf[i]-128));talk=m>18}b.classList.toggle('talk',talk)}
 /* backup relay: if the two phones can't link up directly (common on 4G), messages go through a free public MQTT server instead.
    A relay link looks like a PeerJS connection: on('open'|'data'|'close'), send(), close(), open. */
 const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],RT='dogbomb-v1/';let relays=[];
@@ -944,7 +997,7 @@ let guests=[];                         // host side: [{c,ch,slot,tm}] in join or
 let lobbyBrawl=false,lobbyDrop=false,lobbyFill=4,lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
 let lobbyChars=[],picking=false,pendCh=-1,myCh=-1,myCh2=-1,myTeam2=1; // guest side
 const KEYS1='方向鍵 / WASD 移動 · 空白鍵 放氣球';
-function stopNet(){relayStop();try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
+function stopNet(){relayStop();voiceStop();try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
 function netMenu(){
   if(typeof window.Peer!=='function'){show(`<h2>連線功能載入失敗</h2><p>請確認網路正常後重新整理頁面。</p><div class="btns"><button class="b alt" id="bm">返回</button></div>`);$('bm').onclick=menu;return}
   show(`<h2>連線對戰（2～6 人）</h2><p>一個人建立房間，朋友用手機或電腦輸入房間號加入，最多 6 個人一起玩。<br>房主可以選要不要電腦補空位。</p>
@@ -974,7 +1027,7 @@ function hostConn(c){
       if(G&&G.phase!=='end'){try{c.send({t:'busy'})}catch(e){}setTimeout(()=>c.close(),400);return}
       guests.push({c,ch:-1,ch2:-1,slot:-1,slot2:-1,tm2:1,tm:teamCount(0)<=teamCount(1)?0:1});c.send({t:'hello',taken:takenChars()});if(inLobby())lobbyHost()});
     c.on('data',d=>onHostData(c,d));c.on('close',()=>guestLeft(c))}
-function guestLeft(c){const g=guests.find(x=>x.c===c);if(!g)return;guests=guests.filter(x=>x!==g);
+function guestLeft(c){const g=guests.find(x=>x.c===c);if(!g)return;guests=guests.filter(x=>x!==g);setTimeout(voiceRoster,0);
   if(G&&G.phase!=='end')[g.slot,g.slot2].forEach(sl=>{if(sl>=0){const p=G.ps[sl];p.ai=true;p.tx=-1;p.aiT=0;hudKey=''}}); // a computer takes over
   if(inLobby()&&!ov.classList.contains('hide')&&$('go'))lobbyHost();else lobbyInfo()}
 // lobby seats: host first, then friends in join order; tm is the team they picked for 2 vs 2
@@ -995,7 +1048,7 @@ const modeBtns=(md,host)=>`<div class="seg">${host?`<button class="sg${md?'':' o
   <div class="st" style="margin:0 0 4px">${RULE_TEXT}</div>`;
 const teamBtns=(my,lab,cls)=>`<div class="seg" style="flex-wrap:wrap">${lab||'我要加入：'}${[0,1,2,3,4,5].map(t=>`<button class="sg ${cls||'tbtn'}${my===t?' on':''}" data-t="${t}" style="--tc:${PAL[TEAM_COL[t]].f}">${TEAM_NAME[t]}</button>`).join('')}</div>`;
 function lobbyInfo(){const seats=seatList();guests.forEach(g=>{if(g.c.open)try{g.c.send({t:'lobby',taken:takenChars(),md:teamMode?1:0,mp:mapPick,seats,my:g.tm,my2:g.tm2,fl:fillTo,dr:dropMode?1:0,br:brawlMode?1:0})}catch(e){}})}
-function lobbyHost(){
+function lobbyHost(){voiceStart();setTimeout(voiceRoster,0);
   const seats=seatList(),ready=guests.filter(g=>g.ch>=0).length,waiting=guests.length-ready;
   const tms=fillTeams(seats.map(s=>s.tm)),over=teamMode&&new Set(tms).size<2;
   show(`<h2>房間號</h2><div class="code">${code}</div><p>請朋友打開這個網址，選「連線對戰 → 加入房間」，輸入這 4 個數字。最多 5 位朋友。</p>
@@ -1016,6 +1069,7 @@ function lobbyHost(){
   ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t!==hostTeam){hostTeam=t;lobbyHost()}});
   lobbyInfo()}
 function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x=>x.c===c);if(!g)return;
+  if(d.t==='vm'){g.vm=d.m?1:0;voiceRoster();return}
   if(d.t==='pick'){const ch=d.ch|0,ch2=d.ch2==null?-1:d.ch2|0;if(ch<0||ch>=CH.length||ch2>=CH.length||ch2===ch)return;
     const tk=takenChars().filter(x=>x!==g.ch&&x!==g.ch2);
     if(tk.includes(ch)||(ch2>=0&&tk.includes(ch2))){try{c.send({t:'taken',taken:takenChars()})}catch(e){}return}
@@ -1025,7 +1079,7 @@ function onHostData(c,d){if(!d||typeof d!=='object')return;const g=guests.find(x
   if(d.t==='in'&&G&&g.slot>=0&&!G.ps[g.slot].ai){const i=inp[g.slot];i.dx=Math.max(-1,Math.min(1,d.dx|0));i.dy=Math.max(-1,Math.min(1,d.dy|0));const p=G.ps[g.slot];if(G.phase==='play'&&p.alive&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.x>.4&&d.y>.4&&d.x<W-.4&&d.y<H-.4&&Math.hypot(d.x-p.x,d.y-p.y)<2&&((p.fly>0&&G.map[Math.floor(d.y)*W+Math.floor(d.x)]!==1)||!G.map[Math.floor(d.y)*W+Math.floor(d.x)]||Math.floor(d.x)===Math.floor(p.x)&&Math.floor(d.y)===Math.floor(p.y))){p.x=d.x;p.y=d.y;p.netPos=true}
     if(typeof d.bp==='number')i.bp=d.bp;
     if(g.slot2>=0&&Array.isArray(d.d2)&&!G.ps[g.slot2].ai){const j=inp[g.slot2];j.dx=Math.max(-1,Math.min(1,d.d2[0]|0));j.dy=Math.max(-1,Math.min(1,d.d2[1]|0));if(typeof d.d2[2]==='number')j.bp=d.d2[2]}}}
-function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length&&!two){lobbyHost();return}
+function hostStart(){setTimeout(voiceRoster,0);const ready=guests.filter(g=>g.ch>=0);if(!ready.length&&!two){lobbyHost();return}
   const seatT=[hostTeam,...(two?[hostTeam2]:[]),...ready.flatMap(g=>g.ch2>=0?[g.tm,g.tm2]:[g.tm])];if(teamMode){const t=fillTeams(seatT);if(new Set(t).size<2){lobbyHost();return}}
   guests.forEach(g=>{g.slot=-1;g.slot2=-1});let ns=two?2:1;ready.forEach(g=>{g.slot=ns++;if(g.ch2>=0)g.slot2=ns++});
   const hum=[hostCh,...(two?[hostCh2]:[]),...ready.flatMap(g=>g.ch2>=0?[g.ch,g.ch2]:[g.ch])];slotChars=[...hum,...shuffle(CH.map((_,i)=>i).filter(c=>!hum.includes(c))).slice(0,totalOf(hum.length)-hum.length)];humanSlots=hum.length;mySlots=two?[0,1]:[0];
@@ -1072,6 +1126,8 @@ function guestWait(){if(G&&G.phase==='end'){G=null;hud();$('quit').style.display
   $('bm').onclick=menu;ov.querySelectorAll('.tbtn').forEach(b=>b.onclick=()=>{try{conn.send({t:'team',tm:+b.dataset.t})}catch(e){}});
   ov.querySelectorAll('.tbtn2').forEach(b=>b.onclick=()=>{try{conn.send({t:'team',tm:+b.dataset.t,k:1})}catch(e){}})}
 function onGuestData(d){if(!d||typeof d!=='object')return;
+  if(d.t==='vr'){vRoster=Array.isArray(d.r)?d.r:[];vMd=!!d.md;voiceSync();return}
+  if(d.t==='hello')voiceStart();
   if(d.t==='full')return guestMsg('房間已經滿了','這個房間已經有 6 個人了。');
   if(d.t==='busy')return guestMsg('他們正在玩','請等這一局結束，再加入一次。');
   if(d.t==='hello'||d.t==='taken'){lobbyChars=d.taken;if(d.full2){show(`<h2>房間快滿了</h2><p>只剩 1 個位子，這台電腦只能 1 個人玩。</p><div class="btns"><button class="b" id="bk">重新選</button></div>`);$('bk').onclick=guestPick;return}guestPick();return}
@@ -1114,7 +1170,7 @@ function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   if(MODE==='guest'){if(G){guestSelf(dt);G.ps.forEach(p=>{if(p.tx_!==undefined&&!(p.id===mySlots[0]&&G.phase==='play'&&p.alive)){p.x+=(p.tx_-p.x)*Math.min(1,dt*18);p.y+=(p.ty_-p.y)*Math.min(1,dt*18)}});const me_=G.ps[mySlots[0]];if(now-lastIn>(me_&&me_.moving?40:150))sendInput()}}
   else{acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}if(MODE==='host')sendState(false)}
-  draw(now,dt);hud();mashUi();pageBg();try{musTick()}catch(e){}const md=$('quit').style.display;if($('mus').style.display!==md){$('mus').style.display=md;$('sfxb').style.display=md}requestAnimationFrame(frame)}
+  draw(now,dt);hud();mashUi();pageBg();try{musTick()}catch(e){}const md=$('quit').style.display;if($('mus').style.display!==md){$('mus').style.display=md;$('sfxb').style.display=md}micUi(md);requestAnimationFrame(frame)}
 // the page around the map takes the level's colours
 let bgLv=-2;
 function pageBg(){const lv=G?G.lv:-1;if(lv===bgLv)return;bgLv=lv;const L=LEVELS[lv],dark=L&&(L.t==='stars'||L.t==='fire');
