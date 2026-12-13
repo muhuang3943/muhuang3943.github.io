@@ -126,6 +126,7 @@ body.touch.land #mus{left:auto;right:max(10px,env(safe-area-inset-right));bottom
 <div id="keys">方向鍵 / WASD 移動 · 空白鍵 放氣球</div>
 <div id="ov"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -907,6 +908,31 @@ $('quit').addEventListener('pointerup',()=>{if(confirm('要離開這一局嗎？
 
 /* ---------- online play: 1 host + up to 3 friends (PeerJS) ---------- */
 const PFX='dogbomb-v1-';
+/* backup relay: if the two phones can't link up directly (common on 4G), messages go through a free public MQTT server instead.
+   A relay link looks like a PeerJS connection: on('open'|'data'|'close'), send(), close(), open. */
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],RT='dogbomb-v1/';let relays=[];
+class RConn{constructor(cl,to,cid){this.h={};this.cl=cl;this.to=to;this.cid=cid;this.open=false;this.relay=true}
+  on(k,f){(this.h[k]=this.h[k]||[]).push(f);return this}emit(k,...a){(this.h[k]||[]).forEach(f=>{try{f(...a)}catch(e){console.error(e)}})}
+  send(d){if(this.open)this.cl.publish(this.to,JSON.stringify({c:this.cid,d}))}
+  close(){if(!this.open)return;try{this.cl.publish(this.to,JSON.stringify({c:this.cid,x:1}))}catch(_){}this.shut()}
+  shut(){if(!this.open)return;this.open=false;this.emit('close')}}
+function relayStop(){relays.forEach(cl=>{try{cl.end(true)}catch(_){}});relays=[]}
+function relayHost(code,onConn){if(!window.mqtt)return;const base=RT+code,me=base+'/h';
+  RELAYS.forEach(url=>{let cl;try{cl=mqtt.connect(url,{reconnectPeriod:3000,connectTimeout:8000,clean:true,will:{topic:base+'/all',payload:'{"x":1}',qos:0}})}catch(_){return}relays.push(cl);const cs={};
+    cl.on('connect',()=>cl.subscribe(me));
+    cl.on('message',(t,m)=>{let o;try{o=JSON.parse(m.toString())}catch(_){return}if(!o||typeof o.c!=='string')return;
+      if(o.j){if(cs[o.c])return;const k=new RConn(cl,base+'/g/'+o.c,o.c);cs[o.c]=k;k.on('close',()=>delete cs[o.c]);cl.publish(k.to,JSON.stringify({c:o.c,a:1}));onConn(k);k.open=true;k.emit('open');return}
+      const k=cs[o.c];if(!k)return;if(o.x)k.shut();else if('d' in o)k.emit('data',o.d)})})}
+function relayJoin(code,cb){const base=RT+code,cid=Math.random().toString(36).slice(2,10);let i=0,fin=false;
+  const next=()=>{if(fin)return;if(i>=RELAYS.length||MODE!=='guest'){fin=true;relayStop();return cb(null)}const url=RELAYS[i++];relayStop();let cl,tm;
+    try{cl=mqtt.connect(url,{reconnectPeriod:2000,connectTimeout:6000,clean:true,will:{topic:base+'/h',payload:JSON.stringify({c:cid,x:1}),qos:0}})}catch(_){return next()}relays.push(cl);
+    const k=new RConn(cl,base+'/h',cid);tm=setTimeout(()=>{if(!k.open)next()},8000);
+    cl.on('connect',()=>{if(k.open)return;cl.subscribe([base+'/g/'+cid,base+'/all'],()=>cl.publish(base+'/h',JSON.stringify({c:cid,j:1})))});
+    cl.on('message',(t,m)=>{let o;try{o=JSON.parse(m.toString())}catch(_){return}if(!o)return;
+      if(t===base+'/all'){if(o.x)k.shut();return}if(o.c!==cid)return;
+      if(o.a&&!k.open){clearTimeout(tm);fin=true;k.open=true;cb(k);k.emit('open');return}
+      if(o.x)k.shut();else if('d' in o)k.emit('data',o.d)})};
+  next()}
 // relay servers: when two phones can't reach each other directly (often on 4G), the data goes through a TURN relay
 const PEER_OPT={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
   {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
@@ -915,7 +941,7 @@ let guests=[];                         // host side: [{c,ch,slot,tm}] in join or
 let lobbyBrawl=false,lobbyDrop=false,lobbyFill=4,lobbyMp=-1,hostTeam=0,lobbyMd=0,lobbySeats=[],myTeam=0; // 2 vs 2 lobby: host's team / what friends were last told
 let lobbyChars=[],picking=false,pendCh=-1,myCh=-1,myCh2=-1,myTeam2=1; // guest side
 const KEYS1='方向鍵 / WASD 移動 · 空白鍵 放氣球';
-function stopNet(){try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
+function stopNet(){relayStop();try{guests.forEach(g=>g.c.close());if(conn)conn.close();if(peer)peer.destroy()}catch(e){}peer=conn=null;guests=[];clearTimeout(netTimer)}
 function netMenu(){
   if(typeof window.Peer!=='function'){show(`<h2>連線功能載入失敗</h2><p>請確認網路正常後重新整理頁面。</p><div class="btns"><button class="b alt" id="bm">返回</button></div>`);$('bm').onclick=menu;return}
   show(`<h2>連線對戰（2～6 人）</h2><p>一個人建立房間，朋友用手機或電腦輸入房間號加入，最多 6 個人一起玩。<br>房主可以選要不要電腦補空位。</p>
@@ -931,17 +957,20 @@ const inLobby=()=>MODE==='host'&&(!G||G.phase==='end');
 function createRoom(tries){stopNet();MODE='host';mySlots=[0];teamMode=false;hostTeam=0;two=false;hostCh2=-1;hostTeam2=1;code=String(1000+Math.floor(Math.random()*9000));
   show(`<h2>建立房間中…</h2><div class="st">請稍等</div>`);
   peer=new Peer(PFX+code,PEER_OPT);
-  peer.on('open',()=>lobbyHost());
-  peer.on('connection',c=>{
+  let up=false;const goLobby=()=>{if(up||MODE!=='host')return;up=true;relayHost(code,hostConn);lobbyHost()};
+  peer.on('open',goLobby);
+  peer.on('connection',hostConn);
+  peer.on('disconnected',()=>{if(MODE==='host'&&peer&&!peer.destroyed)setTimeout(()=>{try{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()}catch(_){}},800)}); // 房主切到別的 App 回來：把房間號重新登記
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed')){if(!up&&window.mqtt)goLobby();return}if(MODE==='host'&&!guests.length&&!G)netFail(e)});
+}
+// a friend arrived (straight through PeerJS, or through the backup relay)
+function hostConn(c){
     c.on('open',()=>{
       if(MODE!=='host'){c.close();return}
       if(humanCount()>=MAXP){try{c.send({t:'full'})}catch(e){}setTimeout(()=>c.close(),400);return}
       if(G&&G.phase!=='end'){try{c.send({t:'busy'})}catch(e){}setTimeout(()=>c.close(),400);return}
       guests.push({c,ch:-1,ch2:-1,slot:-1,slot2:-1,tm2:1,tm:teamCount(0)<=teamCount(1)?0:1});c.send({t:'hello',taken:takenChars()});if(inLobby())lobbyHost()});
-    c.on('data',d=>onHostData(c,d));c.on('close',()=>guestLeft(c))});
-  peer.on('disconnected',()=>{if(MODE==='host'&&peer&&!peer.destroyed)setTimeout(()=>{try{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()}catch(_){}},800)}); // 房主切到別的 App 回來：把房間號重新登記
-  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed'))return;if(MODE==='host'&&!guests.length&&!G)netFail(e)});
-}
+    c.on('data',d=>onHostData(c,d));c.on('close',()=>guestLeft(c))}
 function guestLeft(c){const g=guests.find(x=>x.c===c);if(!g)return;guests=guests.filter(x=>x!==g);
   if(G&&G.phase!=='end')[g.slot,g.slot2].forEach(sl=>{if(sl>=0){const p=G.ps[sl];p.ai=true;p.tx=-1;p.aiT=0;hudKey=''}}); // a computer takes over
   if(inLobby()&&!ov.classList.contains('hide')&&$('go'))lobbyHost();else lobbyInfo()}
@@ -1014,11 +1043,15 @@ function joinScreen(){MODE='guest';
 function joinRoom(c,tries=0){stopNet();MODE='guest';code=c;mySlots=[1];myCh=-1;myCh2=-1;two=false;pendCh=-1;picking=false;
   show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}${tries?`（再試第 ${tries} 次）`:''}</div>`);
   peer=new Peer(PEER_OPT);let done=false,ok=false,stage=0; // stage 1 = reached the pairing server, 2 = asked the room
-  const retry=e=>{if(MODE!=='guest'||done)return;done=true;clearTimeout(netTimer);if(e&&e.type==='timeout')e={type:stage<1?'server':'ice'};if(tries<3&&e.type==='peer-unavailable')setTimeout(()=>{if(MODE==='guest'&&!G)joinRoom(c,tries+1)},1500);else netFail(e)}; // 找不到就多試幾次（房主可能剛好切出去）
-  netTimer=setTimeout(()=>retry({type:'timeout'}),20000);
-  peer.on('open',()=>{stage=1;conn=peer.connect(PFX+c,{serialization:'json',reliable:true});
-    conn.on('open',()=>{done=true;ok=true;clearTimeout(netTimer)});conn.on('data',onGuestData);
-    conn.on('close',()=>{if(MODE!=='guest'||!ok)return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})});
+  // direct link failed: go through the backup relay; only if that fails too, show what went wrong
+  const retry=e=>{if(MODE!=='guest'||done)return;done=true;clearTimeout(netTimer);if(e&&e.type==='timeout')e={type:stage<1?'server':'ice'};
+    if(!window.mqtt)return netFail(e);try{peer.destroy()}catch(_){}peer=null;show(`<h2>連線中…</h2><div class="st">改走備用通道找房間 ${c}</div>`);
+    relayJoin(c,rc=>{if(MODE!=='guest')return;if(!rc){if(tries<2&&e.type==='peer-unavailable')setTimeout(()=>{if(MODE==='guest'&&!G)joinRoom(c,tries+1)},1000);else netFail(e);return}ok=true;wire(rc)})};
+  const wire=k=>{conn=k;k.on('data',d=>{if(conn===k)onGuestData(d)});
+    k.on('close',()=>{if(MODE!=='guest'||!ok||conn!==k)return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})};
+  netTimer=setTimeout(()=>retry({type:'timeout'}),9000);
+  peer.on('open',()=>{stage=1;const k=peer.connect(PFX+c,{serialization:'json',reliable:true});wire(k);
+    k.on('open',()=>{if(done){try{k.close()}catch(_){}return}done=true;ok=true;clearTimeout(netTimer)})});
   const me=peer;peer.on('error',e=>{if(peer!==me)return;if(!done)retry(e);else if(ok)netFail(e)});
 }
 function netFail(e){const nf=e&&e.type==='peer-unavailable',ty=e&&e.type;stopNet();
