@@ -583,7 +583,8 @@ function camera(dt){ // keep the player on this device in view
   tx=Math.max(0,Math.min(BW-CW,tx));ty=Math.max(0,Math.min(BH-CHt,ty));
   if(camG!==G){camG=G;camX=tx;camY=ty}else{const k=Math.min(1,dt*7);camX+=(tx-camX)*k;camY+=(ty-camY)*k}
 }
-addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
+addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MODE==='host'&&peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(_){}});if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('stage'));
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
 /* icons: heart balloon (the "bomb"), heart (more power), red winged shoe (faster) */
 // each character's balloon + blast colours: f fill, s outline, o/i outer/inner blast, g blast-centre gradient
@@ -934,7 +935,8 @@ function createRoom(tries){stopNet();MODE='host';mySlots=[0];teamMode=false;host
       if(G&&G.phase!=='end'){try{c.send({t:'busy'})}catch(e){}setTimeout(()=>c.close(),400);return}
       guests.push({c,ch:-1,ch2:-1,slot:-1,slot2:-1,tm2:1,tm:teamCount(0)<=teamCount(1)?0:1});c.send({t:'hello',taken:takenChars()});if(inLobby())lobbyHost()});
     c.on('data',d=>onHostData(c,d));c.on('close',()=>guestLeft(c))});
-  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&!guests.length&&!G)netFail(e)});
+  peer.on('disconnected',()=>{if(MODE==='host'&&peer&&!peer.destroyed)setTimeout(()=>{try{if(peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()}catch(_){}},800)}); // 房主切到別的 App 回來：把房間號重新登記
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5)return createRoom(tries+1);if(MODE==='host'&&(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed'))return;if(MODE==='host'&&!guests.length&&!G)netFail(e)});
 }
 function guestLeft(c){const g=guests.find(x=>x.c===c);if(!g)return;guests=guests.filter(x=>x!==g);
   if(G&&G.phase!=='end')[g.slot,g.slot2].forEach(sl=>{if(sl>=0){const p=G.ps[sl];p.ai=true;p.tx=-1;p.aiT=0;hudKey=''}}); // a computer takes over
@@ -1005,17 +1007,18 @@ function joinScreen(){MODE='guest';
   <div class="btns"><button class="b" id="ok">加入</button><button class="b alt" id="bm">返回</button></div><div class="st" id="msg"></div>`);
   const i=$('cd');setTimeout(()=>i.focus(),50);i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,4)};
   $('ok').onclick=()=>{if(i.value.length===4)joinRoom(i.value);else $('msg').textContent='請輸入 4 個數字'};$('bm').onclick=menu}
-function joinRoom(c){stopNet();MODE='guest';code=c;mySlots=[1];myCh=-1;myCh2=-1;two=false;pendCh=-1;picking=false;
-  show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}</div>`);
-  peer=new Peer();let done=false;
-  netTimer=setTimeout(()=>{if(!done)netFail({type:'peer-unavailable'})},12000);
+function joinRoom(c,tries=0){stopNet();MODE='guest';code=c;mySlots=[1];myCh=-1;myCh2=-1;two=false;pendCh=-1;picking=false;
+  show(`<h2>連線中…</h2><div class="st">正在找房間 ${c}${tries?`（再試第 ${tries} 次）`:''}</div>`);
+  peer=new Peer();let done=false,ok=false;
+  const retry=e=>{if(MODE!=='guest'||done)return;done=true;clearTimeout(netTimer);if(tries<3&&(!e||e.type==='peer-unavailable'||e.type==='network'))setTimeout(()=>{if(MODE==='guest'&&!G)joinRoom(c,tries+1)},1500);else netFail(e)}; // 找不到就多試幾次（房主可能剛好切出去）
+  netTimer=setTimeout(()=>retry({type:'peer-unavailable'}),12000);
   peer.on('open',()=>{conn=peer.connect(PFX+c,{serialization:'json',reliable:true});
-    conn.on('open',()=>{done=true;clearTimeout(netTimer)});conn.on('data',onGuestData);
-    conn.on('close',()=>{if(MODE!=='guest')return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})});
-  peer.on('error',e=>{done=true;netFail(e)});
+    conn.on('open',()=>{done=true;ok=true;clearTimeout(netTimer)});conn.on('data',onGuestData);
+    conn.on('close',()=>{if(MODE!=='guest'||!ok)return;G=null;hud();show(`<h2>房主離開了</h2><div class="btns"><button class="b" id="bm">回主選單</button></div>`);$('bm').onclick=menu})});
+  const me=peer;peer.on('error',e=>{if(peer!==me)return;if(!done)retry(e);else if(ok)netFail(e)});
 }
 function netFail(e){const nf=e&&e.type==='peer-unavailable';stopNet();
-  show(`<h2>${nf?'找不到房間':'連線失敗'}</h2><p>${nf?'請確認房間號，並確認朋友已經建立房間、停在房間畫面。':'請確認網路正常，再試一次。'}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
+  show(`<h2>${nf?'找不到房間':'連線失敗'}</h2><p>${nf?'請確認房間號對不對。<br>房主的手機要停在房間畫面，不要切到別的 App 或鎖螢幕（iPhone 一切出去房間就會暫停）。':'請確認網路正常，再試一次。'}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
 function guestMsg(t,p){stopNet();MODE='solo';show(`<h2>${t}</h2><p>${p}</p><div class="btns"><button class="b" id="bk">返回</button></div>`);$('bk').onclick=netMenu}
 function guestPick(){picking=true;pickScreen(1,lobbyChars,ch=>{
   const send=ch2=>{picking=false;pendCh=ch;try{conn.send({t:'pick',ch,ch2})}catch(e){}show(`<h2>確認中…</h2>`)};
