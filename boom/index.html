@@ -279,7 +279,7 @@ function newGame(lvForce){
     const byTeam=order.flatMap(t=>slotChars.map((_,s)=>s).filter(s=>slotTeams[s]===t));sp=[];byTeam.forEach((s,i)=>sp[s]=ring[i])}
   else sp=shuffle(SPN.map((_,k)=>k)).slice(0,NP);
   const ps=slotChars.map((ch,s)=>({id:s,ch,team:teamMode?slotTeams[s]:-1,x:SPAWN[sp[s]][0]+.5,y:SPAWN[sp[s]][1]+.5,alive:true,trap:0,mash:0,inv:0,max:1,range:2,spd:0,face:1,moving:false,ai:s>=humanSlots,
-    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,kick:0,react:.2+Math.random()*.25}));
+    aiT:0,tx:-1,ty:-1,mashT:0,bpLast:0,dieT:0,deaths:0,inj:0,fly:0,slow:0,owl:0,owlT:0,kick:0,kills:0,outs:0,hitBy:-1,reT:0,react:.2+Math.random()*.25}));
   return{lv,look,map,hid,items:new Int8Array(W*H).fill(-1),bombs:[],fires:new Float32Array(W*H),fdir:new Uint8Array(W*H),fown:new Uint8Array(W*H),reveal:[],ps,
     teams:teamMode,drop:dropMode,brawl:brawlMode,rule:'std',wteam:-1,col:teamMode?slotTeams.slice(0,NP).map(t=>TEAM_COL[t]):shuffle([0,1,2,3,4,5]).slice(0,NP),time:ROUND,fallI:0,fallT:0,phase:'count',cd:3.6,endT:0,winner:-2,dirty:true};
 }
@@ -391,10 +391,11 @@ function step(dt){
   if(G.phase==='count'){G.cd-=dt;if(G.cd<=0){G.phase='play';G.ps.forEach(p=>p.bpLast=inp[p.id].bp);sfx('go')}return}
   if(G.phase==='end'){return}
   G.time-=dt;
-  if(G.time<SHRINK&&G.fallI<SPIRAL.length){ // walls fall in the last 40 s
+  if(!G.brawl&&G.time<SHRINK&&G.fallI<SPIRAL.length){ // walls fall in the last 40 s (not in 大亂鬥: people come back)
 G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j/W)|0;
     if(G.map[j]!==1){G.map[j]=1;G.look[j]=0;G.items[j]=-1;G.hid[j]=-1;G.dirty=true;const b=bombAt(x,y);if(b)G.bombs.splice(G.bombs.indexOf(b),1);
       for(const p of G.ps){if(!p.alive)continue;const [a,c]=cellOf(p);if(a===x&&c===y)kill(p)}sfx('fall')}}}
+  if(G.brawl)respawn(dt);
   for(const p of G.ps){if(!p.alive)continue;
     const I=p.ai?aiInput(p,dt):inp[p.id];
     const pressed=I.bp!==p.bpLast;p.bpLast=I.bp;
@@ -415,10 +416,11 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
   G.reveal=G.reveal.filter(j=>{if(G.fires[j]>0)return true;if(G.hid[j]>=0){G.items[j]=G.hid[j];G.hid[j]=-1}return false});
   for(const p of G.ps){if(!p.alive||p.trap>0||p.inv>0)continue;const [x,y]=cellOf(p),j=y*W+x;if(G.fires[j]>FIRE+FADE-BLAST){if(p.fly||p.owl||p.slow){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';if(p.fly){p.fly=0;land(p)}else{p.owl=0;p.slow=0}p.owlT=performance.now();p.inv=1.2;sfx('free');continue} // 騎的貓頭鷹／烏龜替你擋一次，角色下來自己走
     // only the moment of the explosion hurts (left-over fire is harmless); it hits everyone
-    p.deaths++;p.trap=trapTime();p.mash=0;p.mashT=0.35+Math.random()*0.25;sfx('trap')}}
+    p.deaths++;p.hitBy=G.fown[j];p.trap=trapTime();p.mash=0;p.mashT=0.35+Math.random()*0.25;sfx('trap')}}
   for(const p of G.ps){if(!p.alive||p.trap<=0)continue;
-    for(const q of G.ps)if(q!==p&&q.alive&&q.trap<=0&&Math.hypot(q.x-p.x,q.y-p.y)<0.75){if(mate(q,p)){p.trap=0;p.mash=0;p.inv=1.2;sfx('free')}else kill(p);break}}
+    for(const q of G.ps)if(q!==p&&q.alive&&q.trap<=0&&Math.hypot(q.x-p.x,q.y-p.y)<0.75){if(mate(q,p)){p.trap=0;p.mash=0;p.inv=1.2;sfx('free')}else kill(p,q);break}}
   const alive=G.ps.filter(p=>p.alive);
+  if(G.brawl){if(G.time<=0)brawlEnd();return}
   if(G.teams){const ts=new Set(alive.map(p=>p.team));
     if(ts.size<=1||G.time<=0){G.time=Math.max(0,G.time);G.phase='end';G.winner=-1;G.wteam=ts.size===1?[...ts][0]:-1;
       if(G.wteam>=0)G.ps.forEach(p=>{if(p.team===G.wteam)tally[p.ch]++});setTimeout(showResult,1100)}}
@@ -426,7 +428,21 @@ G.fallT-=dt;if(G.fallT<=0){G.fallT=FALL_GAP;const j=SPIRAL[G.fallI++],x=j%W,y=(j
 }
 const teamDeaths=()=>[0,1,2,3,4,5].map(t=>G.ps.filter(p=>p.team===t).reduce((a,p)=>a+p.deaths,0));
 function netMove(p,I,d){if(p.net&&p.netPos&&!p.ai){p.moving=!!(I.dx||I.dy);if(I.dx)p.face=I.dx}else move(p,I.dx,I.dy,d)}
-function kill(p){p.alive=false;p.trap=0;p.dieT=performance.now();sfx('out');if(G.drop&&MODE!=='guest')spill(p)}
+function kill(p,by){p.alive=false;p.trap=0;p.dieT=performance.now();sfx('out');if(G.drop&&MODE!=='guest')spill(p);
+  if(G.brawl&&MODE!=='guest'){p.outs++;p.reT=RESPAWN;const k=by?by.id:p.hitBy,q=G.ps[k];if(q&&q!==p&&!mate(q,p))q.kills++}}
+// 大亂鬥：打倒的人過一下就在離對手遠的空地重新出場（道具歸零），3 分鐘到了比誰打倒最多人
+const RESPAWN=2.5;
+function respawn(dt){for(const p of G.ps){if(p.alive||!(p.reT>0))continue;p.reT-=dt;if(p.reT>0)continue;
+  const foes=G.ps.filter(q=>q.alive&&foe(q,p)),C=[];
+  for(let j=0;j<W*H;j++){const x=j%W,y=(j/W)|0;if(G.map[j]||G.fires[j]>0||bombAt(x,y)||G.bombs.some(b=>(b.x===x&&Math.abs(b.y-y)<=b.r)||(b.y===y&&Math.abs(b.x-x)<=b.r)))continue;
+    let d=foes.length?Math.min(...foes.map(q=>Math.abs(q.x-.5-x)+Math.abs(q.y-.5-y))):9;C.push({j,s:Math.min(d,9)+Math.random()*3})}
+  if(!C.length){p.reT=0.3;continue}C.sort((a,b)=>b.s-a.s);const j=C[0].j;
+  Object.assign(p,{x:j%W+.5,y:((j/W)|0)+.5,alive:true,trap:0,mash:0,inv:2.5,max:1,range:2,spd:0,inj:0,fly:0,slow:0,owl:0,kick:0,hitBy:-1,tx:-1,ty:-1,aiT:0,thrC:null});sfx('free')}}
+function brawlEnd(){G.time=0;G.phase='end';G.winner=-1;G.wteam=-1;
+  if(G.teams){const sc=[0,1,2,3,4,5].map(t=>G.ps.filter(p=>p.team===t).reduce((a,p)=>a+p.kills,0)),ts=[...new Set(G.ps.map(p=>p.team))],top=Math.max(...ts.map(t=>sc[t])),w=ts.filter(t=>sc[t]===top);
+    if(w.length===1){G.wteam=w[0];G.ps.forEach(p=>{if(p.team===G.wteam)tally[p.ch]++})}}
+  else{const top=Math.max(...G.ps.map(p=>p.kills)),w=G.ps.filter(p=>p.kills===top);if(w.length===1){G.winner=w[0].id;tally[w[0].ch]++}}
+  setTimeout(showResult,1100)}
 // 噴裝備：出局的人身上能放幾顆氣球，就噴出幾個「多一顆氣球」道具，隨機落在地圖空地上（火力、鞋子不噴）
 function spill(p){const free=[];for(let j=0;j<W*H;j++)if(!G.map[j]&&G.items[j]<0&&G.hid[j]<0&&!G.reveal.includes(j)&&!bombAt(j%W,(j/W)|0))free.push(j);
   shuffle(free);const now=performance.now();G.spill=G.spill||[];
@@ -443,7 +459,7 @@ function danger(extra){
   if(extra)L.push(extra); // a new balloon is only noticed after a moment
   for(let it=0;it<3;it++)for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{for(const b of L)if(b.x===X&&b.y===Y&&b.t>a.t)b.t=a.t});
   for(const a of L)blastCells(a.x,a.y,a.r,(X,Y)=>{const j=Y*W+X;if(a.t<D[j])D[j]=a.t});
-  if(G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
+  if(!G.brawl&&G.time<SHRINK+3){D.wall=new Float32Array(W*H).fill(Infinity);for(let k=G.fallI;k<Math.min(SPIRAL.length,G.fallI+40);k++){const j=SPIRAL[k],t=Math.max(0,G.time-SHRINK)+G.fallT+(k-G.fallI)*FALL_GAP;D[j]=Math.min(D[j],t);D.wall[j]=t}}
   return D;
 }
 function bfs(p,D,extraBomb,from,mg=0.35){ // returns {dist,par} over cells passable in time
@@ -523,7 +539,7 @@ function aiDecide2(p,I){
     if(!bombAt(x,y)&&mine<p.max){const h=hitsFrom(x,y,p.range,p);bonus=h.soft*2+h.foe*5;
       for(const q of G.ps)if(q.alive&&foe(q,p)&&q.trap<=0&&Math.abs(q.x-x-.5)+Math.abs(q.y-y-.5)<2.5)bonus+=2.5*humanW(q)}
     C.push({j,sc:sc+bonus,bonus,x,y})}
-  if(G.time<SHRINK+15)for(const c of C)c.sc-=(Math.abs(c.x-7)+Math.abs(c.y-6))*(G.time<SHRINK?1.2:0.7); // walls fall from the edge inward
+  if(!G.brawl&&G.time<SHRINK+15)for(const c of C)c.sc-=(Math.abs(c.x-7)+Math.abs(c.y-6))*(G.time<SHRINK?1.2:0.7); // walls fall from the edge inward
   C.sort((a,b)=>b.sc-a.sc);
   // could a nearby foe trap me there by dropping a balloon right now?
   const th=G.ps.filter(q=>q.alive&&foe(q,p)&&q.trap<=0&&G.bombs.filter(b=>b.owner===q.id).length<q.max&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)<7).map(q=>{const [qx,qy]=cellOf(q),eb={x:qx,y:qy,r:q.range,t:FUSE};return{eb,D:danger(eb)}});
@@ -541,7 +557,7 @@ function aiDecide2(p,I){
   else{ // hunt: walk toward the nearest foe (real people count as nearer)
     let tgt=null,td=1e9;for(const q of G.ps)if(q.alive&&foe(q,p)){const d=(Math.abs(q.x-p.x)+Math.abs(q.y-p.y))/humanW(q);if(d<td){td=d;tgt=q}}
     const H2=[];if(tgt)for(let j=0;j<W*H;j++)if(dist[j]>=0&&D[j]===Infinity){const x=j%W,y=(j/W)|0;let d=Math.abs(x+.5-tgt.x)+Math.abs(y+.5-tgt.y)+dist[j]*0.15;
-      if(G.time<SHRINK+15)d+=(Math.abs(x-7)+Math.abs(y-6))*0.6;H2.push({j,x,y,d})}
+      if(!G.brawl&&G.time<SHRINK+15)d+=(Math.abs(x-7)+Math.abs(y-6))*0.6;H2.push({j,x,y,d})}
     H2.sort((a,b)=>a.d-b.d);
     for(const c of H2.slice(0,12))for(const t of th){if(t.D[c.j]===Infinity)continue;const n=safeCount(bfs(p,t.D,t.eb,[c.x,c.y],0.4),t.D,3);if(n===0)c.d+=100;else if(n===1)c.d+=4}
     H2.sort((a,b)=>a.d-b.d);
@@ -551,13 +567,11 @@ function aiDecide2(p,I){
 /* ---------- drawing ---------- */
 let T=32,DPR=1;const PADT=0.55; // extra room above the top row so tall sprites are not cut off
 let CW=0,CHt=0,camX=0,camY=0,camG=null;
-const MINT=30; // on phones, never shrink tiles below this: the view follows your character instead
 function resize(){
   const tl=isTouch&&MODE!=='local2'; // two players on one keyboard: no on-screen buttons
   document.body.classList.toggle('touch',tl);document.body.classList.toggle('land',tl&&innerWidth>innerHeight);document.body.classList.toggle('dside',!tl&&!!G&&innerWidth>=innerHeight*1.3);
   const st=$('stage'),aw=st.clientWidth-4,ah=st.clientHeight-4;
-  T=Math.max(16,Math.floor(Math.min(aw/W,ah/(H+PADT))));
-  if(isTouch&&MODE!=='local2'&&T<MINT)T=MINT;
+  T=Math.max(8,Math.floor(Math.min(aw/W,ah/(H+PADT)))); // always fit the whole map
   DPR=Math.min(2,window.devicePixelRatio||1);
   CW=Math.min(aw,T*W);CHt=Math.min(ah,Math.round(T*(H+PADT)));
   cv.style.width=CW+'px';cv.style.height=CHt+'px';cv.width=Math.round(CW*DPR);cv.height=Math.round(CHt*DPR);camG=null;
@@ -671,7 +685,7 @@ function draw(now,dt){
   for(const b of G.bombs)if(G.ps.some(p=>p.alive&&Math.floor(p.x)===b.x&&Math.floor(p.y)===b.y)){const X=b.x*T+T/2,Y=b.y*T+T*.62,r=T*.24;cx.globalAlpha=.85;
     balloon(b,X,Y,.6,.85);cx.globalAlpha=1}
   cx.setTransform(DPR,0,0,DPR,0,0);const MX=CW/2,MY=CHt/2;
-  if(G.phase==='play'&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
+  if(G.phase==='play'&&!G.brawl&&G.time<SHRINK&&G.time>SHRINK-2.5){cx.font=`${Math.min(T*.6,CW/16)}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.strokeStyle='#e5484d';cx.lineWidth=T*.14;
     const s='時間快到了，牆壁要倒下來囉！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY)}
   if(G.phase==='count'){const n=Math.ceil(G.cd-0.6);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,CW,CHt);cx.font=`${T*2.6}px HuninnLocal,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
     cx.fillStyle='#fff';cx.strokeStyle='#3a2a20';cx.lineWidth=T*.2;const s=n>0?String(n):'開始！';cx.strokeText(s,MX,MY);cx.fillText(s,MX,MY);
@@ -687,14 +701,14 @@ function draw(now,dt){
 /* ---------- HUD ---------- */
 let hudKey='';
 function hud(){if(!G){$('hud').innerHTML='';hudKey='';return}
-  const key=G.col+G.ps.map(p=>[p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj,p.fly>0,p.slow,p.owl,p.kick].join()).join('|')+mySlots+MODE;
+  const key=G.col+G.ps.map(p=>[p.kills,p.deaths,p.ch,p.alive,p.trap>0,p.max,p.range,p.spd,p.inj,p.fly>0,p.slow,p.owl,p.kick].join()).join('|')+mySlots+MODE;
   if(key!==hudKey){hudKey=key;
     // 2 vs 2: 粉紅隊 on the left, 藍隊 on the right
     const TS=G.teams?[...G.ps].sort((a,b)=>a.team-b.team||a.id-b.id):null,half=Math.ceil(G.ps.length/2);
     const L=G.teams?TS.slice(0,half):G.ps.filter((p,i)=>i%2===0),Rt=G.teams?TS.slice(half).reverse():G.ps.filter((p,i)=>i%2===1).reverse();
     $('hud').classList.toggle('many',G.ps.length>4);$('hud').style.gridTemplateColumns=`repeat(${Math.max(1,L.length)},minmax(0,1fr)) auto repeat(${Math.max(1,Rt.length)},minmax(0,1fr))`;
     const chip=p=>{const c={...CH[p.ch],c:PAL[colOf(p.id)].f};const who=mySlots.includes(p.id)?(DUO()?(pl(p.id)):'你'):G.teams?(DUO()?TEAM_NAME[p.team].slice(0,-1):mySlots.some(m=>G.ps[m]&&mate(G.ps[m],p))?'隊友':'對手'):p.ai?'電腦':'朋友';
-      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}${p.kick?` ${ic('kick',14)}`:''}</i></div></div>`};
+      return `<div class="chip${p.alive?'':' dead'}${p.trap>0&&p.alive?' trap':''}" style="--c:${c.c}"><span class="who">${who}</span><div class="av${c.head?'':' dog'}"><img src="${c.img}" alt=""></div><div class="tx"><b>${c.name}${G.brawl?` 💥${p.kills}`:''}</b><i>${ic('balloon0',11)}${p.max} ${ic('heart',11)}${p.range} ${ic('shoe',13)}${p.spd}${p.inj?` ${ic('syringe',13)}${p.inj}`:''}${p.fly>0?` ${ic('carpet',14)}`:''}${p.slow>0?` ${ic(p.slow===2?'pirate':'turtle',14)}`:''}${p.owl?` ${ic('owl',14)}`:''}${p.kick?` ${ic('kick',14)}`:''}</i></div></div>`};
     $('hud').innerHTML=`<div class="grp gl"><div id="timer"><small>剩下</small><span id="tm"></span></div>${L.map(chip).join('')}</div><div class="grp gr">${Rt.map(chip).join('')}</div>`}
   const t=Math.ceil(G.time);$('tm').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');$('timer').classList.toggle('warn',t<=20)}
 
@@ -809,7 +823,7 @@ function menu(){stopNet();G=null;MODE='solo';two=false;hud();resize();$('quit').
   <li>吃到<b style="font-weight:400">針筒</b>可以自救一次：${isTouch?'<b style="font-weight:400;color:#e5484d">點紅色按鈕</b>':'<b style="font-weight:400;color:#e5484d">按空白鍵</b>'}</li>
   <li><b style="font-weight:400">各自對戰</b>：留到最後的人獲勝；<b style="font-weight:400">分隊對戰</b>：選一樣顏色的就是隊友（連線時可以選 6 種顏色，可以好幾隊一起打）</li>
   <li><b style="font-weight:400">撿尾刀模式</b>（可以開關）：有人出局時，他能放幾顆氣球，就噴出幾個${ic('balloon0',14)}散落在地圖上給別人撿（火力和鞋子不會噴）</li>
-  <li><b style="font-weight:400">大亂鬥模式</b>（可以開關）：還沒爆的氣球不管是誰的，面向它按一下就能抓起來丟；有藍色鞋子一樣可以踢</li>
+  <li><b style="font-weight:400">大亂鬥模式</b>（可以開關）：還沒爆的氣球不管是誰的，面向它按一下就能抓起來丟；有藍色鞋子一樣可以踢；被打倒會馬上復活（道具重來），3 分鐘到了比誰打倒最多人</li>
   <li>場上的箱子都炸光了以後，每 4 秒會從天上掉一個隨機道具到空地（地上最多 6 個）</li>
   <li>最多 6 個人一起玩，可以選要不要電腦補人；連線時一台電腦也可以 2 個人玩（1P：WASD + 空白鍵，2P：方向鍵 + Enter）</li>
   </ul>
@@ -876,6 +890,7 @@ function arrange(humans){ // humans: chosen characters for slots 0..n-1; fill re
 function startLocal(humans){$('keys').textContent=MODE==='local2'?'1P：WASD 移動、空白鍵放氣球 · 2P：方向鍵移動、Enter 放氣球':'方向鍵 / WASD 移動 · 空白鍵 放氣球';arrange(humans);humanSlots=humans.length;G=newGame();held[0]=[];held[1]=[];inp.forEach(i=>{i.dx=i.dy=0});hideOv();resize();$('quit').style.display='block';hudKey=''}
 function showResult(){if(!G)return;
   const w=G.winner;let c=w>=0?CH[G.ps[w].ch]:null,title='平手！',big=c?imgTag(c):'',tie='';
+  if(G.brawl)tie=`<div class="tally">${[...G.ps].sort((a,b)=>b.kills-a.kills||a.outs-b.outs).map(p=>`<span>${CH[p.ch].name} 打倒 ${p.kills} 人</span>`).join('')}</div>`;
   if(c){title=mySlots.includes(w)?(DUO()?`${pl(w)} ${c.name} 贏了！`:'你贏了！🎉'):`${c.name} 贏了！`}
   if(G.teams&&G.wteam>=0){const win=G.ps.filter(p=>p.team===G.wteam),mine=mySlots.filter(m=>G.ps[m]&&G.ps[m].team===G.wteam);c=CH[win[0].ch];big=win.map(p=>imgTag(CH[p.ch])).join('');
     title=!DUO()&&mine.length?'你們這隊贏了！🎉':DUO()&&mine.length===1?`${pl(mine[0])}的${TEAM_NAME[G.wteam]}贏了！`:mine.length?'你們這隊贏了！🎉':`${TEAM_NAME[G.wteam]}贏了！`}
@@ -980,7 +995,7 @@ function hostStart(){const ready=guests.filter(g=>g.ch>=0);if(!ready.length&&!tw
   G=newGame();ready.forEach(g=>{G.ps[g.slot].net=true;if(g.slot2>=0)G.ps[g.slot2].net=true});inp.forEach(i=>{i.dx=i.dy=0;i.bp=0});held[0]=[];held[1]=[];$('keys').textContent=two?KEYS2:KEYS1;hideOv();resize();$('quit').style.display='block';hudKey='';sendState(true)}
 function sendState(force){if(!guests.length||!G)return;const now=performance.now();if(!force&&now-lastSend<55)return;lastSend=now;
   const s={t:'st',br:G.brawl?1:0,lv:G.lv,sc:slotChars,col:G.col,md:G.teams?1:0,ru:G.rule,ts:slotTeams,wt:G.wteam,ph:G.phase,cd:+G.cd.toFixed(2),tm:+G.time.toFixed(1),w:G.winner,tal:tally,ai:G.ps.map(p=>p.ai?1:0),
-    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl,p.kick|0]),
+    p:G.ps.map(p=>[+p.x.toFixed(3),+p.y.toFixed(3),p.alive?1:0,+p.trap.toFixed(2),p.mash,p.max,p.range,p.spd,p.face,p.moving?1:0,+p.inv.toFixed(2),p.deaths,p.inj,+p.fly.toFixed(2),p.slow|0,p.owl,p.kick|0,p.kills|0]),
     b:G.bombs.map(b=>{const a=[b.x,b.y,+b.t.toFixed(2),b.owner];if(b.th&&performance.now()-b.th.t0<330)a.push(b.th.fx,b.th.fy,Math.round(performance.now()-b.th.t0),b.th.dx,b.th.dy,b.th.k);if(b.sl){while(a.length<10)a.push(null);a.push(b.sl.dx,b.sl.dy,+b.sl.p.toFixed(2))}return a}),f:[],it:[]};
   if(G.dirty||force){s.m=Array.from(G.map).join('');G.dirty=false}
   for(let j=0;j<W*H;j++){if(G.fdir[j])s.f.push([j,G.fdir[j],+G.fires[j].toFixed(2),G.fown[j]]);if(G.items[j]>=0)s.it.push([j,G.items[j]])}
@@ -1027,7 +1042,7 @@ function onGuestData(d){if(!d||typeof d!=='object')return;
       if(to>=0&&fr>=0){const dx=(to%W)-(fr%W),dy=((to/W)|0)-((fr/W)|0);if(Math.abs(dx)+Math.abs(dy)===1)G.pushA={j:to,dx,dy,t0:performance.now()}}}
     const prevPh=G.phase,wasB=G.bombs.length;let diedNow=null;
     if(d.col&&String(d.col)!==String(G.col)){G.col=d.col;hudKey=''}G.brawl=!!d.br;G.wteam=d.wt??-1;G.phase=d.ph;G.cd=d.cd;G.time=d.tm;G.winner=d.w;if(d.tal)tally=d.tal;
-    d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout');diedNow=p}p.alive=!!a[2];
+    d.p.forEach((a,i)=>{const p=G.ps[i];p.tx_=a[0];p.ty_=a[1];if(i===d.me&&Math.hypot(a[0]-p.x,a[1]-p.y)>1.5){p.x=a[0];p.y=a[1]}if(p.alive&&!a[2]){p.dieT=performance.now();sfx('gout');diedNow=p}if(!p.alive&&a[2]){p.x=a[0];p.y=a[1]}p.alive=!!a[2];p.kills=a[17]|0;
       if(p.trap<=0&&a[3]>0)sfx('gtrap');if(i===d.me&&(a[5]>p.max||a[6]>p.range||a[7]>p.spd||(a[12]|0)>p.inj||(a[13]&&!p.fly)||(a[15]&&!p.owl)||(a[14]&&!p.slow)))pickSnd(a[14]&&!p.slow&&a[14]!==2?5:0);p.trap=a[3];p.mash=a[4];p.max=a[5];p.range=a[6];p.spd=a[7];if(i!==d.me){p.face=a[8];p.moving=!!a[9]}p.inv=a[10];p.deaths=a[11]|0;p.inj=a[12]|0;p.fly=a[13]||0;if((p.fly&&!a[13])||(p.owl&&!a[15])||(p.slow&&!a[14])){p.lostK=p.fly?'carpet':p.owl?'owl':p.slow===2?'pirate':'turtle';p.owlT=performance.now()}if(a[14]===2&&p.slow!==2)p.pirT=performance.now();p.slow=a[14]|0;p.owl=a[15]|0;p.kick=a[16]|0});
     if(d.b.length>wasB)sfx('gput');
     const oldB=G.bombs,meP=G.ps[d.me],nowB=performance.now();
