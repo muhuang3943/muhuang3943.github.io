@@ -443,8 +443,8 @@ function start(d){
  while(supers().length+superDue.length<2)superDue.push(0);ready=true;
  const ro=new ResizeObserver(size);ro.observe(cv);document.fonts?.ready.then(()=>draw());
  setInterval(save,4000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();off()}});
- /* 新版第一次打開時，聖誕老人先繞一圈預覽（只有一次，沒有獎品） */
- try{if(!localStorage.getItem('coin-santa-seen')){localStorage.setItem('coin-santa-seen','1');setTimeout(()=>{if(ride<0)ride=0;snd.sleigh()},1500)}}catch{}
+ /* 只預覽一次：自動轉出一條亞寶，下金幣雨、聖誕老人繞一圈 */
+ try{if(!localStorage.getItem('coin-storm-seen')){localStorage.setItem('coin-storm-seen','1');setTimeout(()=>{spin={t:0,r:[3,0,4,5,5,5,1,2,0]};grid=spin.r;snd.spin()},1500)}}catch{}
  requestAnimationFrame(loop)
 }
 function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-prev)/1000||0);prev=n;acc+=dt;
@@ -457,7 +457,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='12',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='13',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
