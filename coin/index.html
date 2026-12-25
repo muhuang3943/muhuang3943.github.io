@@ -255,7 +255,13 @@ const snd={slam:()=>{noise(.5,.6,260);tone(58,.5,.5,'triangle');tone(88,.28,.3,'
  bell:()=>[0,.08,.16].forEach(a=>{tone(2637,.3,.06,'sine',a);tone(3520,.25,.03,'sine',a)}),spin:()=>{for(let i=0;i<16;i++)tone(500+i%4*90,.05,.035,'square',i*.1)},
  win:k=>lim('w'+(k>1),60,()=>{tone(1318,.12,.08);tone(1760,.25,.08,'sine',.07);if(k>1)[1046,1318,1568,2093].forEach((f,i)=>tone(f,.3,.07,'triangle',.12+i*.08))}),
  fan:()=>[784,988,1175,1568,1976].forEach((f,i)=>tone(f,.4,.08,'triangle',i*.09)),thud:()=>{tone(90,.3,.25,'triangle');tone(70,.3,.2,'sine',.12)}};
-const wake=()=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}};
+/* iPhone 靜音模式下也要有聲音：新版用 audioSession，舊版播一段無聲音檔把音訊切到「播放」 */
+let hush=null;const quietWav=()=>{const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+const loud=()=>{try{if(navigator.audioSession){navigator.audioSession.type=on?'playback':'auto';return}
+ if(!on){hush?.pause();return}if(!hush){hush=document.createElement('audio');hush.loop=true;hush.setAttribute('playsinline','');hush.src=quietWav()}if(hush.paused)hush.play().catch(()=>{})}catch{}};
+const wake=()=>{loud();try{ac??=new(self.AudioContext||self.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch{}};
+for(const k of['touchend','click'])addEventListener(k,()=>wake(),{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush?.pause()});
 
 /* ---------- 畫面 ---------- */
 const cv=$('c'),g=cv.getContext('2d'),rc=null;
@@ -387,7 +393,7 @@ cv.addEventListener('pointermove',e=>{if(!pull)return;const[x]=at(e);glide(x);if
 cv.addEventListener('pointerup',()=>{if(!pull)return;const auto=pull.auto;pull=null;if(!auto)shoot()});
 addEventListener('pointercancel',off);addEventListener('blur',off);addEventListener('pointerup',wake);
 addEventListener('contextmenu',e=>e.preventDefault());
-$('snd').onclick=()=>{wake();on=!on};
+$('snd').onclick=()=>{on=!on;wake()};
 addEventListener('keydown',e=>{const k={ArrowLeft:-.5,ArrowRight:.5}[e.key];if(k){S0.x=clamp(S0.x+k,-SX,SX);e.preventDefault()}if(e.key===' '&&e.target===document.body){e.preventDefault();wake();shoot()}});
 
 /* ---------- 存檔 ---------- */
@@ -412,7 +418,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='7',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='8',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
