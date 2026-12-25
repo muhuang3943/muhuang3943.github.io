@@ -52,6 +52,24 @@ footer{flex:none;background:var(--snow);border-radius:18px 18px 0 0;padding:6px 
 <footer><div class="n"><strong id="coins">100</strong><span>枚銀幣</span></div><p id="tt">2 金幣換 1 銀幣</p><button id="snd" aria-pressed="true">音效<br><span id="sv">開</span></button></footer>
 
 </div>
+<style>
+#ride{position:fixed;left:0;top:0;width:min(62vw,330px);z-index:4;pointer-events:none;visibility:hidden;overflow:visible;will-change:transform}
+#ride .l1{animation:gal .34s ease-in-out infinite alternate}#ride .l2{animation:gal .34s ease-in-out infinite alternate-reverse}#ride .deer{animation:bob .34s ease-in-out infinite alternate}
+@keyframes gal{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}@keyframes bob{from{transform:translateY(2px)}to{transform:translateY(-4px)}}
+</style>
+<svg id="ride" viewBox="0 0 440 160" aria-hidden="true"><g fill="none" stroke="#7a1420" stroke-width="3"><path d="M128 74Q180 62 226 76M128 78Q240 92 348 76"/></g>
+<g fill="none" stroke="#e9b83f" stroke-width="7" stroke-linecap="round"><path d="M18 142H150Q184 142 182 116M50 142V122M118 142V122"/></g>
+<path d="M34 66q-6-34 22-40q34-2 32 38l-6 26H40z" fill="#9b6b3c"/><path d="M42 34q14 8 32-2" stroke="#6e4a2a" stroke-width="4" fill="none"/><rect x="38" y="10" width="22" height="22" rx="3" fill="#3fb4cc" transform="rotate(-10 49 21)"/><path d="M47 9l5 23M38 23l23-4" stroke="#fff" stroke-width="3.500"/><circle cx="72" cy="20" r="9" fill="#f7c544"/>
+<path d="M78 104Q72 56 104 54Q138 56 134 104z" fill="#d5303e"/><path d="M106 56v48" stroke="#fff" stroke-width="8"/><path d="M78 88h57" stroke="#2b1a12" stroke-width="7"/><rect x="99" y="83" width="14" height="11" rx="2" fill="#ffd23f"/>
+<circle cx="110" cy="36" r="17" fill="#f7d0b2"/><path d="M92 36Q90 64 113 68Q134 62 128 38Q121 48 111 46Q99 47 92 36z" fill="#fff"/><path d="M104 44q8-5 9 0q5-5 12 0q-5 6-11 3q-6 3-10-3z" fill="#eef3f8"/><circle cx="106" cy="34" r="2.300" fill="#24160f"/><circle cx="118" cy="34" r="2.300" fill="#24160f"/><circle cx="113" cy="39" r="3.500" fill="#ec9c84"/>
+<path d="M92 28Q92 2 118 4Q104 6 128 27z" fill="#d5303e"/><path d="M110 5Q84-4 78 18Q90 10 98 14z" fill="#b8202f"/><circle cx="78" cy="21" r="7" fill="#fff"/><rect x="88" y="22" width="44" height="10" rx="5" fill="#fff"/>
+<path d="M92 70Q108 84 128 76" fill="none" stroke="#b8202f" stroke-width="14" stroke-linecap="round"/><circle cx="131" cy="75" r="8" fill="#2f7d4a"/><path d="M121 70l5 12" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<path d="M14 62Q26 60 28 78Q30 88 52 88H134Q150 86 154 68Q172 78 160 104Q152 124 128 124H52Q24 122 18 96Q14 82 8 74Q4 64 14 62z" fill="#1f6b43"/><path d="M28 80Q32 92 52 92H134Q148 90 153 76" fill="none" stroke="#ffd23f" stroke-width="4.500" stroke-linecap="round"/><path d="M60 108q12-10 24 0t24 0" fill="none" stroke="#ffd23f" stroke-width="3.500" stroke-linecap="round"/>
+<g class="deer" style="animation-delay:0s"><g class="l1" style="transform-origin:224px 98px"><path d="M224 96L220 118L217.6 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M214.6 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><g class="l2" style="transform-origin:266px 98px"><path d="M266 96L271 118L274.0 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M271.0 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><path d="M208 80q-12-8-10-16q10 2 14 10z" fill="#f3e3cf"/><ellipse cx="244" cy="86" rx="37" ry="19" fill="#a96a39"/><path d="M214 94q30 16 60 0q-10 12-30 12t-30-12z" fill="#d9ab7c"/><g class="l2" style="transform-origin:232px 98px"><path d="M232 96L228 118L225.6 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M222.6 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><g class="l1" style="transform-origin:274px 98px"><path d="M274 96L279 118L282.0 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M279.0 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g>
+<path d="M260 78Q270 58 276 42L294 52Q290 74 278 94z" fill="#a96a39"/><g fill="none" stroke="#6e4a2a" stroke-width="4.500" stroke-linecap="round"><path d="M282 34Q270 22 274 4M275 18L262 12M290 32Q290 18 300 6M292 19L306 18"/></g><path d="M278 40l-15-5q3 11 15 11z" fill="#8a532a"/><ellipse cx="296" cy="45" rx="19" ry="12.500" fill="#b87743" transform="rotate(14 296 45)"/><ellipse cx="307" cy="50" rx="9" ry="7.500" fill="#ecd0ae"/><ellipse cx="313" cy="47" rx="4.500" ry="3.500" fill="#3a2312"/><circle cx="294" cy="41" r="3" fill="#1c120b"/><circle cx="295" cy="40" r="1" fill="#fff"/>
+<path d="M262 70L288 78" stroke="#2f7d4a" stroke-width="7" stroke-linecap="round"/><circle cx="278" cy="80" r="5" fill="#ffd23f" stroke="#b9861a" stroke-width="1.500"/></g><g class="deer" style="animation-delay:-0.17s"><g class="l1" style="transform-origin:340px 98px"><path d="M340 96L336 118L333.6 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M330.6 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><g class="l2" style="transform-origin:382px 98px"><path d="M382 96L387 118L390.0 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M387.0 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><path d="M324 80q-12-8-10-16q10 2 14 10z" fill="#f3e3cf"/><ellipse cx="360" cy="86" rx="37" ry="19" fill="#a96a39"/><path d="M330 94q30 16 60 0q-10 12-30 12t-30-12z" fill="#d9ab7c"/><g class="l2" style="transform-origin:348px 98px"><path d="M348 96L344 118L341.6 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M338.6 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g><g class="l1" style="transform-origin:390px 98px"><path d="M390 96L395 118L398.0 138" fill="none" stroke="#7d4a24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M395.0 139h8" stroke="#3a2312" stroke-width="6" stroke-linecap="round"/></g>
+<path d="M376 78Q386 58 392 42L410 52Q406 74 394 94z" fill="#a96a39"/><g fill="none" stroke="#6e4a2a" stroke-width="4.500" stroke-linecap="round"><path d="M398 34Q386 22 390 4M391 18L378 12M406 32Q406 18 416 6M408 19L422 18"/></g><path d="M394 40l-15-5q3 11 15 11z" fill="#8a532a"/><ellipse cx="412" cy="45" rx="19" ry="12.500" fill="#b87743" transform="rotate(14 412 45)"/><ellipse cx="423" cy="50" rx="9" ry="7.500" fill="#ecd0ae"/><ellipse cx="429" cy="47" rx="4.500" ry="3.500" fill="#3a2312"/><circle cx="410" cy="41" r="3" fill="#1c120b"/><circle cx="411" cy="40" r="1" fill="#fff"/>
+<path d="M378 70L404 78" stroke="#2f7d4a" stroke-width="7" stroke-linecap="round"/><circle cx="394" cy="80" r="5" fill="#ffd23f" stroke="#b9861a" stroke-width="1.500"/></g></svg>
 <script>
 {
 const $=i=>document.getElementById(i),TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -188,7 +206,7 @@ function step(dt){
  t+=dt;const old=pf;
  if(fever>0&&(fever-=dt)<=0){say('狂熱結束，再來一次！')}
  if((surge-=dt)<-2.2)surge=rnd(9,18); /* 平常偶爾也會突然暴衝 */
- if(ticker>0)ticker-=dt;if(storm>0){storm-=dt;party=Math.max(party,.5)}
+ if(storm>0){storm-=dt;party=Math.max(party,.5)}
  rate+=((storm>0?2.6:fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=f2;shelves();
  if(comboT>0&&(comboT-=dt)<=0)combo=0;const push=pf-old;pfOld=old;
  if(guard>0)guard-=dt;if(party>0)party-=dt;if(coins<10&&(regen+=dt)>5){regen=0;coins++}if(slotHit>0)slotHit-=dt;if(shk>0)shk-=dt;
@@ -226,7 +244,7 @@ function win(o){const v=val(o.k)*(fever>0?2:1);combo++;comboT=1.6;ev('combo',com
  圖案：0 金幣 1 禮物 2 骨頭 3 蕃薯 4 蘿蔔 5 亞寶；直、橫、斜 8 條線，連成一條就有獎 */
 const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],WT=[.3,.2,.2,.12,.12,.06];
 const linesOf=q=>LINES.filter(l=>q[l[0]]===q[l[1]]&&q[l[1]]===q[l[2]]);
-let storm=0,ticker=0;let grid=[3,0,4,1,5,2,4,0,3];
+let storm=0,ride=-1;let grid=[3,0,4,1,5,2,4,0,3];
 const pickSym=()=>{let q=Math.random();for(let i=0;i<6;i++)if((q-=WT[i])<0)return i;return 0};
 function roll(){const q=Array.from({length:9},pickSym),f=Math.random(),k=f<.005?5:f<.021?3:f<.037?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
 /* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣，400 是亞寶的 300 枚瘋狂金幣雨） */
@@ -236,7 +254,7 @@ function prize(q){
  snd.fan();party=Math.max(party,1.5+n);for(const l of won3)rain.push(...GIFTS[q[l[0]]]());
  /* 一次連越多條，加送越多 */
  if(n===2)rain.push(...coinsN(10));if(n===3)rain.push(2,2,...coinsN(20));if(n>3)rain.push(3,4,2,2,...coinsN(30));
- if(won3.some(l=>q[l[0]]===5)){ticker=22;party=8;snow(90)}else if(n>2)snow(50)}
+ if(won3.some(l=>q[l[0]]===5)){ride=0;snd.sleigh();party=8;snow(90)}else if(n>2)snow(50)}
 function snow(n){if(!calm)for(let i=0;i<n;i++)flakes.push({x:Math.random(),y:-Math.random()*.5,v:rnd(.25,.5),s:rnd(3,8),w:Math.random()*6})}
 function fill(){ready=false;superDue=[0,0];ph=0;
  A=[];t=0;pf=PMIN;
@@ -335,14 +353,17 @@ function slot(){
  g.restore()}
 /* 牆上的小圓點 */
 function post(x,y){const[a,b,k]=P(x,y,.1),w=.17*k;disc(g,a+w*.4,b+w*.55,w,w,'#0d2c4a40');disc(g,a,b,w,w,'#c98a16');disc(g,a-w*.08,b-w*.1,w*.84,w*.84,'#ffd35c');disc(g,a-w*.28,b-w*.32,w*.3,w*.3,'#fff')}
-/* 中亞寶的跑馬燈：九宮格下方一整條 */
-function marquee(){
- const[x0,y0,k]=P(-5.7,2.72,.06),[x1]=P(5.7,2.72,.06),w=x1-x0,h=1.5*k,y=y0-h/2;g.save();g.globalAlpha=clamp(ticker*2,0,1);
- g.fillStyle='#8e1826';g.beginPath();g.roundRect(x0,y,w,h,.22*k);g.fill();g.fillStyle='#1a0b12';g.beginPath();g.roundRect(x0+.2*k,y+.24*k,w-.4*k,h-.48*k,.1*k);g.fill();
- const n=Math.round(w/(.42*k));for(let i=0;i<n;i++)for(const v of[.12,1.38])disc(g,x0+(i+.5)*w/n,y+v*k,.07*k,.07*k,(Math.floor(t*8)+i)%2?'#ffe58e':'#ff8a8f');
- g.beginPath();g.rect(x0+.2*k,y+.24*k,w-.4*k,h-.48*k);g.clip();g.font=`${.86*k}px HuninnLocal,Huninn,sans-serif`;g.textAlign='left';g.textBaseline='middle';
- const m='歡慶中亞寶！',tw=g.measureText(m).width,gap=1.5*k,u=tw+gap,o=calm?0:t*3.4*k%u;for(let x=x0+.4*k-o;x<x1;x+=u){g.fillStyle='#ffd23f';g.fillText(m,x,y+h/2+.03*k);if(FACE[0].naturalWidth)g.drawImage(FACE[0],x+tw+.2*k,y+h/2-.52*k,1.04*k,1.04*k)}
- g.restore()}
+/* 中亞寶：聖誕老人坐麋鹿雪橇，順時針繞螢幕一圈 */
+const RT=11;let trail=0;
+function rideOn(dt){
+ const e=$('ride');if(ride<0){if(e.style.visibility!=='hidden')e.style.visibility='hidden';return}
+ ride+=dt;if(ride>RT){ride=-1;return}
+ const q=ride/RT,VW=innerWidth,VH=innerHeight,w=e.clientWidth,h=e.clientHeight,out=1+Math.max(0,.09-q,q-.91)*14,a=-Math.PI+q*TAU;
+ const rx=(VW/2-w*.36),ry=VH/2-h*.75,x=VW/2+Math.cos(a)*Math.max(rx,40)*out,y=VH/2+Math.sin(a)*ry,dx=-Math.sin(a)*Math.max(rx,40),dy=Math.cos(a)*ry;
+ const face=clamp(-Math.sin(a)*5,-1,1),dir=face<0?-1:1,tilt=clamp(Math.atan2(dy,Math.abs(dx)+60),-.6,.6)*57.3;
+ e.style.visibility='visible';e.style.transform=`translate(${x-w/2}px,${y-h/2}px) rotate(${tilt*dir}deg) scaleX(${dir*Math.max(.12,Math.abs(face))})`;
+ if((trail-=dt)<0&&!calm){trail=.07;const b=cv.getBoundingClientRect();flakes.push({x:(x-dir*w*.42-b.left)/vw,y:(y+rnd(-10,14)-b.top)/vh,v:rnd(.03,.1),s:rnd(3,7),w:Math.random()*6})}
+ if(ride>5.2&&ride-dt<=5.2)snd.sleigh()}
 /* 會滑動的小聖誕襪 */
 function sock(){
  {const[x0,y,k]=P(.4-W,KY+.62,.1),[x1]=P(W-.4,0,.1);g.fillStyle='#17406b';g.fillRect(x0,y,x1-x0,.07*k)}
@@ -357,7 +378,7 @@ function sling(){
 function draw(){
  if(!bg)return;g.clearRect(0,0,vw,vh);g.save();if(!calm&&(shk>0||quake>0))g.translate(Math.sin(t*90)*(shk*10+quake*16),Math.cos(t*77)*quake*14);
  g.drawImage(bg,0,0,vw,vh);
- slot();if(ticker>0)marquee();
+ slot();
  for(const[x,y,i]of pegs){const[a,b,s]=P(x,y,.1);post(x,y)}
  if(m('bump'))for(const q of BUMP){const[a,b,k]=P(q.x,q.y,.1),r=BR*k*(q.hit>0?1.22:1);g.fillStyle='#0d2c4a33';g.beginPath();g.arc(a+r*.2,b+r*.28,r,0,TAU);g.fill();const w=g.createRadialGradient(a-r*.4,b-r*.4,r*.1,a,b,r);w.addColorStop(0,'#fff');w.addColorStop(1,q.hit>0?'#ffd76a':'#a9cdea');g.fillStyle=w;g.beginPath();g.arc(a,b,r,0,TAU);g.fill();g.strokeStyle='#4d8fc6';flake(g,a,b,r*.6)}
  
@@ -422,19 +443,21 @@ function start(d){
  while(supers().length+superDue.length<2)superDue.push(0);ready=true;
  const ro=new ResizeObserver(size);ro.observe(cv);document.fonts?.ready.then(()=>draw());
  setInterval(save,4000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();off()}});
+ /* 新版第一次打開時，聖誕老人先繞一圈預覽（只有一次，沒有獎品） */
+ try{if(!localStorage.getItem('coin-santa-seen')){localStorage.setItem('coin-santa-seen','1');setTimeout(()=>{if(ride<0)ride=0;snd.sleigh()},1500)}}catch{}
  requestAnimationFrame(loop)
 }
 function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-prev)/1000||0);prev=n;acc+=dt;
  if(pull&&(pull.h+=dt)>.5){pull.h=.31;pull.auto=1;shoot()}
  while(acc>=1/60){if(phase!=='pick'&&phase!=='over')step(1/60);acc-=1/60}
  for(const f of floats)f.t+=dt;floats=floats.filter(f=>f.t<1);for(const f of flakes)f.y+=f.v*dt;flakes=flakes.filter(f=>f.y<1.05);
- draw();hud()}
+ rideOn(dt);draw();hud()}
 self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds;if(c.rz)RZ=c.rz;fill();won=lost=drops=0;coins=1e6;if(c.ms)MS[2]=c.ms;let fell=[];self.__sp=0;const w=[],h=[];let i=0,w0=0,d0=0;
  for(;drops<n&&i<n*90;i++){step(1/60);if(i%every===0){S0.x=aimed?clamp(Math.sin((t+1.1)*.45)*(W-1.6),-SX,SX):rnd(-SX,SX);shoot()}for(const d of superDue)if(d>NEXT&&!fell.includes(d-NEXT))fell.push(d-NEXT);h.push(won);if(i>=300)w.push(won-h[i-300]);if(!h.f&&drops>=100)h.f=won;if(!d0&&drops>=n*.4){d0=drops;w0=won}}
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='11',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='12',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
