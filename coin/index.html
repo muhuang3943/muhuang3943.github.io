@@ -224,7 +224,7 @@ function win(o){const v=val(o.k)*(fever>0?2:1);combo++;comboT=1.6;ev('combo',com
 function roll(){const q=Math.random()/(1+m('luck')*.4);let c0=0;for(let k=0;k<4;k++)if(q<(c0+=ODDS[k]))return[k,k,k];const a=Math.random()*4|0,b=Math.random()<.5?a:Math.random()*4|0;let c;do c=Math.random()*4|0;while(a===b&&b===c);return[a,b,c]}
 function prize(r){
  if(r[0]!==r[1]||r[1]!==r[2]){say(r[0]===r[1]?'差一點點！':'再射一次！');return}
- const k=r[0];snd.fan();say('中獎了！');party=Math.max(party,2.5);
+ const k=r[0];snd.fan();party=Math.max(party,2.5);
  /* 拉霸獎品都從最上面掉下來；加 200 的是金幣，一枚一枚慢慢掉 */
  if(k===0){rain.push(...Array(8).fill(200))}
  if(k===1){rain.push(2)}
@@ -412,7 +412,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='6',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='7',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
