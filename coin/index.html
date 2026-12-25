@@ -53,9 +53,9 @@ footer{flex:none;background:var(--snow);border-radius:18px 18px 0 0;padding:6px 
 
 </div>
 <style>
-#ride{position:fixed;left:0;top:0;width:min(62vw,330px);z-index:4;pointer-events:none;visibility:hidden;overflow:visible;will-change:transform}
+#ride{position:fixed;left:0;top:0;width:min(36vw,170px);z-index:4;pointer-events:none;visibility:hidden;overflow:visible;will-change:transform}
 #ride .l1{animation:gal .34s ease-in-out infinite alternate}#ride .l2{animation:gal .34s ease-in-out infinite alternate-reverse}#ride .deer{animation:bob .34s ease-in-out infinite alternate}
-@keyframes gal{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}@keyframes bob{from{transform:translateY(2px)}to{transform:translateY(-4px)}}
+@keyframes gal{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-2px)}}
 </style>
 <svg id="ride" viewBox="0 0 440 160" aria-hidden="true"><g fill="none" stroke="#7a1420" stroke-width="3"><path d="M128 74Q180 62 226 76M128 78Q240 92 348 76"/></g>
 <g fill="none" stroke="#e9b83f" stroke-width="7" stroke-linecap="round"><path d="M18 142H150Q184 142 182 116M50 142V122M118 142V122"/></g>
@@ -353,17 +353,16 @@ function slot(){
  g.restore()}
 /* 牆上的小圓點 */
 function post(x,y){const[a,b,k]=P(x,y,.1),w=.17*k;disc(g,a+w*.4,b+w*.55,w,w,'#0d2c4a40');disc(g,a,b,w,w,'#c98a16');disc(g,a-w*.08,b-w*.1,w*.84,w*.84,'#ffd35c');disc(g,a-w*.28,b-w*.32,w*.3,w*.3,'#fff')}
-/* 中亞寶：聖誕老人坐麋鹿雪橇，順時針繞螢幕一圈 */
-const RT=11;let trail=0;
+/* 中亞寶：聖誕老人坐麋鹿雪橇，腳貼著螢幕邊，順時針直直跑完上、右、下、左四邊 */
+const RSPD=230;
 function rideOn(dt){
  const e=$('ride');if(ride<0){if(e.style.visibility!=='hidden')e.style.visibility='hidden';return}
- ride+=dt;if(ride>RT){ride=-1;return}
- const q=ride/RT,VW=innerWidth,VH=innerHeight,w=e.clientWidth,h=e.clientHeight,out=1+Math.max(0,.09-q,q-.91)*14,a=-Math.PI+q*TAU;
- const rx=(VW/2-w*.36),ry=VH/2-h*.75,x=VW/2+Math.cos(a)*Math.max(rx,40)*out,y=VH/2+Math.sin(a)*ry,dx=-Math.sin(a)*Math.max(rx,40),dy=Math.cos(a)*ry;
- const face=clamp(-Math.sin(a)*5,-1,1),dir=face<0?-1:1,tilt=clamp(Math.atan2(dy,Math.abs(dx)+60),-.6,.6)*57.3;
- e.style.visibility='visible';e.style.transform=`translate(${x-w/2}px,${y-h/2}px) rotate(${tilt*dir}deg) scaleX(${dir*Math.max(.12,Math.abs(face))})`;
- if((trail-=dt)<0&&!calm){trail=.07;const b=cv.getBoundingClientRect();flakes.push({x:(x-dir*w*.42-b.left)/vw,y:(y+rnd(-10,14)-b.top)/vh,v:rnd(.03,.1),s:rnd(3,7),w:Math.random()*6})}
- if(ride>5.2&&ride-dt<=5.2)snd.sleigh()}
+ const was=ride;ride+=dt;const VW=innerWidth,VH=innerHeight,w=e.clientWidth,h=e.clientHeight,top=parseFloat(getComputedStyle(document.querySelector('header')).paddingTop)-6;
+ let d=ride*RSPD,k=0;const len=[VW+w,VH+w,VW+w,VH+w];while(k<4&&d>len[k])d-=len[k++];if(k>3){ride=-1;return}
+ const m=d-w/2,g=h/2+2; /* 每一邊：中心點 x、y，角度，左右翻面 */
+ const[x,y,a,f]=[[m,top+g,0,1],[VW-g,m,-90,-1],[VW-m,VH-g,0,-1],[g,VH-m,90,-1]][k];
+ e.style.visibility='visible';e.style.transform=`translate(${x-w/2}px,${y-h/2}px) rotate(${a}deg) scaleX(${f})`;
+ if(Math.floor(ride/3.2)!==Math.floor(was/3.2))snd.sleigh()}
 /* 會滑動的小聖誕襪 */
 function sock(){
  {const[x0,y,k]=P(.4-W,KY+.62,.1),[x1]=P(W-.4,0,.1);g.fillStyle='#17406b';g.fillRect(x0,y,x1-x0,.07*k)}
@@ -443,8 +442,8 @@ function start(d){
  while(supers().length+superDue.length<2)superDue.push(0);ready=true;
  const ro=new ResizeObserver(size);ro.observe(cv);document.fonts?.ready.then(()=>draw());
  setInterval(save,4000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();off()}});
- /* 只預覽一次：自動轉出一條亞寶，下金幣雨、聖誕老人繞一圈 */
- try{if(!localStorage.getItem('coin-storm-seen')){localStorage.setItem('coin-storm-seen','1');setTimeout(()=>{spin={t:0,r:[3,0,4,5,5,5,1,2,0]};grid=spin.r;snd.spin()},1500)}}catch{}
+ /* 每支手機送一次：自動轉出一條亞寶，下金幣雨、聖誕老人繞一圈 */
+ try{if(!localStorage.getItem('coin-gift-2')){localStorage.setItem('coin-gift-2','1');setTimeout(()=>{spin={t:0,r:[3,0,4,5,5,5,1,2,0]};grid=spin.r;snd.spin()},1500)}}catch{}
  requestAnimationFrame(loop)
 }
 function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-prev)/1000||0);prev=n;acc+=dt;
@@ -457,7 +456,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='13',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='14',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>

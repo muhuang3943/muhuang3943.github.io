@@ -1,5 +1,5 @@
 // Offline support for the home-screen app: try the network first, fall back to the saved copy.
-const CACHE='coin-v13';
+const CACHE='coin-v14';
 const FILES=['./','index.html','manifest.webmanifest','img/icon-192.png','img/icon-512.png','img/apple-touch-icon.png','img/yabao.webp','img/fanshu.webp','img/luobo.webp','../fonts/huninn.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('coin-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
