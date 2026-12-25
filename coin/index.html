@@ -188,10 +188,11 @@ function step(dt){
  t+=dt;const old=pf;
  if(fever>0&&(fever-=dt)<=0){say('狂熱結束，再來一次！')}
  if((surge-=dt)<-2.2)surge=rnd(9,18); /* 平常偶爾也會突然暴衝 */
- rate+=((fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=f2;shelves();
+ if(ticker>0)ticker-=dt;if(storm>0){storm-=dt;party=Math.max(party,.5)}
+ rate+=((storm>0?2.6:fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=f2;shelves();
  if(comboT>0&&(comboT-=dt)<=0)combo=0;const push=pf-old;pfOld=old;
  if(guard>0)guard-=dt;if(party>0)party-=dt;if(coins<10&&(regen+=dt)>5){regen=0;coins++}if(slotHit>0)slotHit-=dt;if(shk>0)shk-=dt;
- if(rain.length&&(rainT-=dt)<0){const raw=rain.shift();rainT=raw>199?(rain.length>12?.16:.3):.13;const k=raw%100,q=k===5?letter():{};if(raw>199)q.slow=1;add(4,rnd(1-W,W-1),TOP,.3,k,q)}
+ if(rain.length&&(rainT-=dt)<0){const raw=rain.shift();rainT=raw>399?.045:raw>199?(rain.length>12?.16:.3):.13;const k=raw%100,q=k===5?letter():{};if(raw===200)q.slow=1;if(raw>399){storm=5;q.vy=-rnd(0,6);q.vx=rnd(-2,2);if(!calm)quake=Math.max(quake,.06)}add(4,rnd(1-W,W-1),TOP,.3,k,q)}
  machines(dt);rules(dt);callSuper();
  level(1.2,f2-o2);level(1,push);level(0,0);
  for(let i=A.length-1;i>=0;i--){const o=A[i];
@@ -225,17 +226,17 @@ function win(o){const v=val(o.k)*(fever>0?2:1);combo++;comboT=1.6;ev('combo',com
  圖案：0 金幣 1 禮物 2 骨頭 3 蕃薯 4 蘿蔔 5 亞寶；直、橫、斜 8 條線，連成一條就有獎 */
 const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],WT=[.3,.2,.2,.12,.12,.06];
 const linesOf=q=>LINES.filter(l=>q[l[0]]===q[l[1]]&&q[l[1]]===q[l[2]]);
-let grid=[3,0,4,1,5,2,4,0,3];
+let storm=0,ticker=0;let grid=[3,0,4,1,5,2,4,0,3];
 const pickSym=()=>{let q=Math.random();for(let i=0;i<6;i++)if((q-=WT[i])<0)return i;return 0};
-function roll(){const q=Array.from({length:9},pickSym),f=Math.random(),k=f<.008?5:f<.024?3:f<.04?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
-/* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣） */
-const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(5),()=>[2],()=>[1,1,1],()=>[3,3],()=>[4,4],()=>[3,4,3,4,2,2,2,...coinsN(25)]];
+function roll(){const q=Array.from({length:9},pickSym),f=Math.random(),k=f<.005?5:f<.021?3:f<.037?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
+/* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣，400 是亞寶的 300 枚瘋狂金幣雨） */
+const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(5),()=>[2],()=>[1,1,1],()=>[3,3],()=>[4,4],()=>Array(300).fill(400)];
 function prize(q){
  const won3=linesOf(q),n=won3.length;if(!n){say('再射一次！');return}
  snd.fan();party=Math.max(party,1.5+n);for(const l of won3)rain.push(...GIFTS[q[l[0]]]());
  /* 一次連越多條，加送越多 */
  if(n===2)rain.push(...coinsN(10));if(n===3)rain.push(2,2,...coinsN(20));if(n>3)rain.push(3,4,2,2,...coinsN(30));
- if(won3.some(l=>q[l[0]]===5)){party=8;snow(90)}else if(n>2)snow(50)}
+ if(won3.some(l=>q[l[0]]===5)){ticker=22;party=8;snow(90)}else if(n>2)snow(50)}
 function snow(n){if(!calm)for(let i=0;i<n;i++)flakes.push({x:Math.random(),y:-Math.random()*.5,v:rnd(.25,.5),s:rnd(3,8),w:Math.random()*6})}
 function fill(){ready=false;superDue=[0,0];ph=0;
  A=[];t=0;pf=PMIN;
@@ -334,6 +335,14 @@ function slot(){
  g.restore()}
 /* 牆上的小圓點 */
 function post(x,y){const[a,b,k]=P(x,y,.1),w=.17*k;disc(g,a+w*.4,b+w*.55,w,w,'#0d2c4a40');disc(g,a,b,w,w,'#c98a16');disc(g,a-w*.08,b-w*.1,w*.84,w*.84,'#ffd35c');disc(g,a-w*.28,b-w*.32,w*.3,w*.3,'#fff')}
+/* 中亞寶的跑馬燈：九宮格下方一整條 */
+function marquee(){
+ const[x0,y0,k]=P(-5.7,2.72,.06),[x1]=P(5.7,2.72,.06),w=x1-x0,h=1.5*k,y=y0-h/2;g.save();g.globalAlpha=clamp(ticker*2,0,1);
+ g.fillStyle='#8e1826';g.beginPath();g.roundRect(x0,y,w,h,.22*k);g.fill();g.fillStyle='#1a0b12';g.beginPath();g.roundRect(x0+.2*k,y+.24*k,w-.4*k,h-.48*k,.1*k);g.fill();
+ const n=Math.round(w/(.42*k));for(let i=0;i<n;i++)for(const v of[.12,1.38])disc(g,x0+(i+.5)*w/n,y+v*k,.07*k,.07*k,(Math.floor(t*8)+i)%2?'#ffe58e':'#ff8a8f');
+ g.beginPath();g.rect(x0+.2*k,y+.24*k,w-.4*k,h-.48*k);g.clip();g.font=`${.86*k}px HuninnLocal,Huninn,sans-serif`;g.textAlign='left';g.textBaseline='middle';
+ const m='歡慶中亞寶！',tw=g.measureText(m).width,gap=1.5*k,u=tw+gap,o=calm?0:t*3.4*k%u;for(let x=x0+.4*k-o;x<x1;x+=u){g.fillStyle='#ffd23f';g.fillText(m,x,y+h/2+.03*k);if(FACE[0].naturalWidth)g.drawImage(FACE[0],x+tw+.2*k,y+h/2-.52*k,1.04*k,1.04*k)}
+ g.restore()}
 /* 會滑動的小聖誕襪 */
 function sock(){
  {const[x0,y,k]=P(.4-W,KY+.62,.1),[x1]=P(W-.4,0,.1);g.fillStyle='#17406b';g.fillRect(x0,y,x1-x0,.07*k)}
@@ -348,7 +357,7 @@ function sling(){
 function draw(){
  if(!bg)return;g.clearRect(0,0,vw,vh);g.save();if(!calm&&(shk>0||quake>0))g.translate(Math.sin(t*90)*(shk*10+quake*16),Math.cos(t*77)*quake*14);
  g.drawImage(bg,0,0,vw,vh);
- slot();
+ slot();if(ticker>0)marquee();
  for(const[x,y,i]of pegs){const[a,b,s]=P(x,y,.1);post(x,y)}
  if(m('bump'))for(const q of BUMP){const[a,b,k]=P(q.x,q.y,.1),r=BR*k*(q.hit>0?1.22:1);g.fillStyle='#0d2c4a33';g.beginPath();g.arc(a+r*.2,b+r*.28,r,0,TAU);g.fill();const w=g.createRadialGradient(a-r*.4,b-r*.4,r*.1,a,b,r);w.addColorStop(0,'#fff');w.addColorStop(1,q.hit>0?'#ffd76a':'#a9cdea');g.fillStyle=w;g.beginPath();g.arc(a,b,r,0,TAU);g.fill();g.strokeStyle='#4d8fc6';flake(g,a,b,r*.6)}
  
@@ -404,11 +413,11 @@ $('snd').onclick=()=>{on=!on;wake()};
 addEventListener('keydown',e=>{const k={ArrowLeft:-.5,ArrowRight:.5}[e.key];if(k){S0.x=clamp(S0.x+k,-SX,SX);e.preventDefault()}if(e.key===' '&&e.target===document.body){e.preventDefault();wake();shoot()}});
 
 /* ---------- 存檔 ---------- */
-const KEY='yam-radish-pusher-3',state=()=>({v:3,L:LAY,gold,superDue,coins:coins+A.filter(o=>o.p===6||o.p===4&&o.shot&&!o.k).length,best,on,t,ph,drops,items:A.filter(o=>o.p<2).map(o=>[o.p,+o.x.toFixed(2),+o.z.toFixed(2),o.k,o.l,o.a|0])});
+const KEY='yam-radish-pusher-3',state=()=>({v:3,L:LAY,rain,gold,superDue,coins:coins+A.filter(o=>o.p===6||o.p===4&&o.shot&&!o.k).length,best,on,t,ph,drops,items:A.filter(o=>o.p<2).map(o=>[o.p,+o.x.toFixed(2),+o.z.toFixed(2),o.k,o.l,o.a|0])});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}};
 function start(d){
  if(!d?.items)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
- if(d?.v===3&&Array.isArray(d.items)&&d.items.length>20){coins=d.coins|0;best=d.best|0;gold=d.gold&1;superDue=Array.isArray(d.superDue)?d.superDue.map(Number):[];on=d.on!==false;t=+d.t||0;ph=+d.ph||0;drops=d.drops|0;shelves();if(d.L!==LAY){const c=coins,b=best;fill();coins=c;best=b}else for(const[p,x,z,k,l,a]of d.items)if(R[k])add(p,x,HY(p)+l*TH,z,k,{l,a});if(!A.some(tall)){tower(9,1.8,12);tower(8,-1.8,12)}}
+ if(d?.v===3&&Array.isArray(d.items)&&d.items.length>20){coins=d.coins|0;best=d.best|0;gold=d.gold&1;rain=Array.isArray(d.rain)?d.rain.filter(n=>n>=0&&n<500&&R[n%100]):[];superDue=Array.isArray(d.superDue)?d.superDue.map(Number):[];on=d.on!==false;t=+d.t||0;ph=+d.ph||0;drops=d.drops|0;shelves();if(d.L!==LAY){const c=coins,b=best;fill();coins=c;best=b}else for(const[p,x,z,k,l,a]of d.items)if(R[k])add(p,x,HY(p)+l*TH,z,k,{l,a});if(!A.some(tall)){tower(9,1.8,12);tower(8,-1.8,12)}}
  else{fill();try{const o=JSON.parse(localStorage.getItem('yam-radish-pusher'));if(o?.v===1){coins=Math.max(100,o.coins|0);best=Math.max(coins,o.best|0)}}catch{}}
  while(supers().length+superDue.length<2)superDue.push(0);ready=true;
  const ro=new ResizeObserver(size);ro.observe(cv);document.fonts?.ready.then(()=>draw());
@@ -425,7 +434,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='10',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='11',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
