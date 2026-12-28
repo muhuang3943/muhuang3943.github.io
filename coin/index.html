@@ -234,7 +234,7 @@ function step(dt){
   if(o.hide>0){o.hide-=dt;o.x=slotX();o.y=KY-.75;o.vx=0;o.vy=-1;continue}
   if(o.p===4){
    o.vy-=(o.slow?7:20)*dt;o.x+=o.vx*dt;o.age=(o.age||0)+dt;const py=o.y;o.y+=o.vy*dt;if(o.k!==5)o.a=(o.a+dt*6)%N;if(o.shot)inSock(o,0,py);
-if(o.chute){if(o.y>FB-.3)slide(o);else if(!o.wiped&&o.y>WY-WL){const a=wAng(),c=WP[o.x<0?0:1]+Math.sin(a)*WL*.45;o.vx+=clamp((c-o.x)*8-o.vx,-6,6)*dt*12} /* 出口下面離雨刷近一點才放手 */}
+if(o.chute){if(o.y>FB-.3)slide(o);else if(!o.wiped&&o.y>WY-WL-.4){const a=wAng(),x0=WP[Math.abs(a)<.12?(o.x<0?0:1):a>0?0:1],q=clamp((WY-o.y)/Math.cos(a),.25,WL*.8),c=x0+Math.sin(a)*q;o.x+=clamp(c-o.x,-7*dt,7*dt);o.vx*=.9} /* 出口下面離雨刷近一點才放手 */}
      if(o.age<8&&o.k<2)wipe(o);if(o.age<8&&o.k<2)for(const[qx,qy]of pegs){const dx=o.x-qx,dy=o.y-qy,m=o.r*.92+.13,d=Math.hypot(dx,dy);if(d<m){const nx=dx/(d||1)+(Math.abs(dx)<.03?rnd(-.4,.4):0),ny=dy/(d||1);o.x=qx+nx*m;o.y=qy+ny*m;const v=o.vx*nx+o.vy*ny;if(v<0){o.vx-=1.45*v*nx;o.vy-=1.45*v*ny;if(v<-2)snd.peg()}}}
    if(Math.abs(o.x)>W-o.r){o.x=clamp(o.x,-W+o.r,W-o.r);o.vx*=-.5}
    if(py>1.95&&o.y<=1.95&&!o.free&&false){spinQ++;sockHit=.5;ev('sock');snd.bell()}
@@ -497,7 +497,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='20',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='21',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
