@@ -123,14 +123,14 @@ const SP={x:0,y:4.95,h:1.05,a:0,w:2.6},BUMP=[{x:-2.95,y:4.75,hit:0},{x:2.95,y:4.
 const SX=W-1,S0={x:0,y:.1,z:L+.7},G=26,COST=[1,5,10],AK=[0,6,7];
 let ammo=0,pull=null,recoil=0,sparks=[],lastShot=-1,chSide=1,chOff=0,quake=0;
 /* ---------- 經典推幣機：射銀幣，落到推台變金幣；推下 2 枚金幣換 1 枚銀幣 ---------- */
-let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=65,TOY=260,BONE=22,TOWER=280;
+let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=65,TOY=260,BONE=22,TOWER=235;
 /* 前緣翹起來的斜坡：越靠近邊緣越難往前推，擠不過去的會往上疊 */
 const LZ=L-2,LIFT=1.05,slope=z=>clamp((z-LZ)/2,0,1),lift=z=>LIFT*slope(z)**2;let GRIP=30,SLIDE=.008;
 /* 金幣塔：k 8 小塔 8 枚、k 9 大塔 18 枚。整座往前擠，到邊緣就倒 */
 const COL=[[[0,0]],[[0,-.47],[-.43,.25],[.43,.25]],[[-.43,-.745],[.43,-.745],[-.86,0],[0,0],[.86,0],[-.43,.745],[.43,.745]]],tall=o=>o.k>7,MS=[18,42,150],mass=o=>o.k>7?MS[o.k-8]:o.p===0&&o.z>LZ?1+GRIP*slope(o.z)*(o.l?.5:1):1,colsOf=o=>COL[o.k-8],layers=(o,c)=>o.k===8?8:o.k===9?6:c===3?20:10;
 /* 特級塔 k 10：外圈 6 疊、中間高塔，共 80 枚；倒了要再射 350 發才會補一座 */
 /* 同時兩座、左右各一；superDue 記下一座在第幾發時補上 */
-let superDue=[0,0],ready=false;const NEXT=350,supers=()=>A.filter(o=>o.k===10);
+let superDue=[0,0],ready=false;const NEXT=300,supers=()=>A.filter(o=>o.k===10);
 function callSuper(){if(!ready)return;const i=superDue.findIndex(d=>drops>=d);if(i<0)return;superDue.splice(i,1);const o=supers()[0],side=o?(o.x>0?-1:1):(Math.random()<.5?-1:1);tower(10,side*rnd(2.7,3.3),rnd(12.2,12.9));say('特級金幣塔來了！')}
 function tower(k,x=rnd(-3.9,3.9),z=rnd(11.2,13.4)){const o=add(2,x,5.5,z,k,{vz:0,vy:-7});return o}
 /* 塔落地或倒下的震動：盤子上的金幣跟著跳一下，越靠近邊緣越容易被震下去 */
@@ -141,7 +141,7 @@ function topple(o){jolt(o,o.k===10?12:o.k===9?7:3);colsOf(o).forEach(([cx,cz],c)
  if(o.k===10){superDue.push(drops+NEXT);quake=1;party=7;snow(90);say('特級塔倒啦！\n兄弟同心，金幣滿滿！');snd.slam();snd.fan();return}
  quake=o.k===9?.6:.35;party=Math.max(party,o.k===9?4:2);if(o.k===9)snow(30);say(o.k===9?'大金幣塔倒囉！':'金幣塔倒囉！');snd.slam()}
 /* 拉霸機嵌在背板；小聖誕襪左右滑，金幣投進襪口才會啟動（最多排隊 3 次） */
-const KY=2.95,KW=.6,slotX=()=>Math.sin(t*.45)*(W-1.6);let slotHit=0;
+const KY=2.95,KW=.68,slotX=()=>Math.sin(t*.45)*(W-1.6);let slotHit=0;
 const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX());if(dx>KW||!(direct?Math.abs(o.y-KY)<.42:py>KY+.3&&o.y<=KY+.3))return;o.tri=1;o.hide=.4;slotHit=.4;spinQ=Math.min(3,spinQ+1);snd.bell();say('投進襪子了！')};
 const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
@@ -264,9 +264,9 @@ const linesOf=q=>LINES.filter(l=>q[l[0]]===q[l[1]]&&q[l[1]]===q[l[2]]);
 let storm=0,ride=-1;let grid=[3,0,4,1,5,2,4,0,3];
 const pickSym=()=>{let q=Math.random();for(let i=0;i<6;i++)if((q-=WT[i])<0)return i;return 0};
 /* 小獎（金幣、禮物、骨頭）連線有一定機率換成沒中；蕃薯、蘿蔔、亞寶不變 */
-let CUT=.55;
+let CUT=.42;
 function roll(){let q=Array.from({length:9},pickSym);const small=q=>linesOf(q).some(l=>q[l[0]]<3);if(small(q)&&Math.random()<CUT)do q=Array.from({length:9},pickSym);while(small(q));
- const f=Math.random(),k=f<.005?5:f<.021?3:f<.037?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
+ const f=Math.random(),k=f<.006?5:f<.025?3:f<.044?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
 /* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣，400 是亞寶的 300 枚瘋狂金幣雨） */
 const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(5),()=>[2],()=>[1,1,1],()=>[3,3],()=>[4,4],()=>Array(300).fill(400)];
 function prize(q){
@@ -497,7 +497,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='21',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='22',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
