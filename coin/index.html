@@ -147,12 +147,14 @@ const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
 function restock(){if(drops%BONE===0)rain.push(1);if(drops%GIFT===0){rain.push(2);say('有禮物掉進來了！')}if(drops%TOWER===0){tower(9);say('大金幣塔來了！')}if(drops%TOY===0){rain.push(drops/TOY%2?3:4);say(drops/TOY%2?'蕃薯的烤蕃薯來了！':'蘿蔔的紅蘿蔔來了！')}}
 /* 九宮格上緣的兩支雨刷：左右擺動，把金幣撥開，不讓人直接投進襪子 */
-const WP=[-2.6,2.6],WY=8.15,WL=2.7,wAng=()=>Math.sin(t*3)*1.15,wVel=()=>Math.cos(t*3)*3.45;
+const WP=[-1.7,1.7],WY=8.15,WL=2.7,WS=2.85,wAng=(at=t)=>Math.sin(at*WS)*1.15,wVel=()=>Math.cos(t*WS)*1.15*WS;
+/* 算出金幣到達時雨刷的位置，讓落點一定在其中一支雨刷上；離彈弓近的那支優先 */
+const onWiper=(x,wait)=>{const x0=x<0?WP[0]:WP[1],e=x0+Math.sin(wAng(t+wait))*WL*.8;return clamp(x,Math.min(x0,e)-.25,Math.max(x0,e)+.25)};
 function wipe(o){
  const a=wAng(),w=wVel(),c=Math.sin(a),n=-Math.cos(a);
- for(const x0 of WP){const q=clamp((o.x-x0)*c+(o.y-WY)*n,0,WL),dx=o.x-x0-c*q,dy=o.y-WY-n*q,m=o.r*.92+.14,d=Math.hypot(dx,dy)||.01;if(d>=m)continue;
+ for(const x0 of WP){const q=clamp((o.x-x0)*c+(o.y-WY)*n,0,WL),dx=o.x-x0-c*q,dy=o.y-WY-n*q,m=o.r*.92+.14,d=Math.hypot(dx,dy)||.01;if(d>=m)continue;o.wiped=1;
   const nx=dx/d,ny=dy/d;o.x=x0+c*q+nx*m;o.y=WY+n*q+ny*m;const v=(o.vx+n*q*w)*nx+(o.vy-c*q*w)*ny;if(v<0){o.vx-=1.45*v*nx;o.vy-=1.45*v*ny;if(v<-2)snd.peg()}}}
-const luck=()=>({x:clamp(S0.x+rnd(-.9,.9),-XM,XM),y:rnd(8.55,8.8),z:.3}); /* 一定先到雨刷上方，再一路彈下來；偏移靠運氣 */
+const luck=()=>({x:onWiper(S0.x+rnd(-.9,.9),.98),y:rnd(8.55,8.8),z:.3}); /* 一定先到雨刷上方，再一路彈下來；偏移靠運氣 */
 const launch=q=>{const T=.74+.1*(1-q.z/L);return[(q.x-S0.x)/T,(q.y-S0.y)/T+G*T/2,(q.z-S0.z)/T,T]};
 function shoot(){const q=luck();
  if(coins<1){say('銀幣補充中\n等一下下');return}
@@ -222,7 +224,7 @@ function step(dt){
  rate+=((storm>0?2.6:fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=f2;shelves();
  if(comboT>0&&(comboT-=dt)<=0)combo=0;const push=pf-old;pfOld=old;
  if(guard>0)guard-=dt;if(party>0)party-=dt;if(coins<10&&(regen+=dt)>5){regen=0;coins++}if(slotHit>0)slotHit-=dt;if(shk>0)shk-=dt;
- if(rain.length&&(rainT-=dt)<0){const raw=rain.shift();rainT=raw>399?.045:raw>199?(rain.length>12?.16:.3):.13;const k=raw%100,q=k===5?letter():{};if(raw===200)q.slow=1;if(raw>399){storm=5;q.vy=-rnd(0,6);q.vx=rnd(-2,2);if(!calm)quake=Math.max(quake,.06)}add(4,rnd(1-W,W-1),TOP,.3,k,q)}
+ if(rain.length&&(rainT-=dt)<0){const raw=rain.shift();rainT=raw>399?.045:raw>199?(rain.length>12?.16:.3):.13;const k=raw%100,q=k===5?letter():{};if(raw===200){q.slow=1;q.x=onWiper(rnd(-4,4),.4)}if(raw>399){storm=5;q.vy=-rnd(0,6);q.vx=rnd(-2,2);if(!calm)quake=Math.max(quake,.06)}add(4,rnd(1-W,W-1),TOP,.3,k,q)}
  machines(dt);rules(dt);callSuper();
  level(1.2,f2-o2);level(1,push);level(0,0);
  for(let i=A.length-1;i>=0;i--){const o=A[i];
@@ -230,7 +232,8 @@ function step(dt){
   if(o.hide>0){o.hide-=dt;o.x=slotX();o.y=KY-.75;o.vx=0;o.vy=-1;continue}
   if(o.p===4){
    o.vy-=(o.slow?7:20)*dt;o.x+=o.vx*dt;o.age=(o.age||0)+dt;const py=o.y;o.y+=o.vy*dt;if(o.k!==5)o.a=(o.a+dt*6)%N;if(o.shot)inSock(o,0,py);
-if(o.age<5&&o.k<2)wipe(o);if(o.age<(o.slow?8:5)&&o.k<2)for(const[qx,qy]of pegs){const dx=o.x-qx,dy=o.y-qy,m=o.r*.92+.13,d=Math.hypot(dx,dy);if(d<m){const nx=dx/(d||1)+(Math.abs(dx)<.03?rnd(-.4,.4):0),ny=dy/(d||1);o.x=qx+nx*m;o.y=qy+ny*m;const v=o.vx*nx+o.vy*ny;if(v<0){o.vx-=1.45*v*nx;o.vy-=1.45*v*ny;if(v<-2)snd.peg()}}}
+if(o.shot&&!o.wiped&&o.age<2){if(o.wx==null){o.wx=o.x<0?WP[0]:WP[1];o.wq=rnd(.1,.55)}o.vx=clamp((o.wx+Math.sin(wAng())*WL*o.wq-o.x)*16,-14,14)} /* 還沒碰到雨刷前，會往雨刷靠過去 */
+     if(o.age<5&&o.k<2)wipe(o);if(o.age<(o.slow?8:5)&&o.k<2)for(const[qx,qy]of pegs){const dx=o.x-qx,dy=o.y-qy,m=o.r*.92+.13,d=Math.hypot(dx,dy);if(d<m){const nx=dx/(d||1)+(Math.abs(dx)<.03?rnd(-.4,.4):0),ny=dy/(d||1);o.x=qx+nx*m;o.y=qy+ny*m;const v=o.vx*nx+o.vy*ny;if(v<0){o.vx-=1.45*v*nx;o.vy-=1.45*v*ny;if(v<-2)snd.peg()}}}
    if(Math.abs(o.x)>W-o.r){o.x=clamp(o.x,-W+o.r,W-o.r);o.vx*=-.5}
    if(py>1.95&&o.y<=1.95&&!o.free&&false){spinQ++;sockHit=.5;ev('sock');snd.bell()}
    if(o.y<HY(1.2)+o.r){o.p=1.2;o.shot=0;o.z=o.r+rnd(.02,.35);o.a|=0;place(o);impact(o,1.1)}
@@ -487,7 +490,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='17',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='18',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
