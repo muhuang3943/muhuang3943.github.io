@@ -113,7 +113,7 @@ const R=[.42,.5,.66,.72,.72,.6,1,.8,.46,.94,1.3],VAL=[1,3,7,12,12,5,0,0,8,18,80]
 
 /* ---------- 物理 ---------- */
 let RZ=17.6;const W=6.2,L=19,H=.6,TH=.13,PMIN=7.9,PMAX=10.1,TOP=9,RIM=11.3,WG=W+.75,WF=W+1.1,XM=W-.5; /* 檯面半寬、深度 */
-const pegs=[];[[5.55,5],[4.7,4],[3.85,5]].forEach(([y,e],r)=>{for(let x=-e;x<=e;x+=2)pegs.push([x,y,r])}); /* 小圓點 */
+const pegs=[];[[6.4,4],[5.55,5],[4.7,4],[3.85,5]].forEach(([y,e],r)=>{for(let x=-e;x<=e;x+=2)pegs.push([x,y,r])}); /* 小圓點 */
 /* 兩層長推板：上下層反方向，輪流往前推 */
 const LAY='two-3',TIER=[1.2,1],HY=p=>p===0?0:p===1?H:H+.65,wave=i=>.5-.5*Math.cos(ph*TAU/4.6+(i?lag:0)),sd=o=>o.x<0?0:1;
 /* 推台分左右：lag 是右邊和左邊的時間差，從 0 慢慢拉開到半圈，舊紀錄的金幣才不會被突然推走 */
@@ -149,7 +149,7 @@ const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
 function restock(){if(drops%BONE===0)rain.push(1);if(drops%GIFT===0){rain.push(2);say('有禮物掉進來了！')}if(drops%TOWER===0){tower(9);say('大金幣塔來了！')}if(drops%TOY===0){rain.push(drops/TOY%2?3:4);say(drops/TOY%2?'蕃薯的烤蕃薯來了！':'蘿蔔的紅蘿蔔來了！')}}
 /* 九宮格上緣的兩支雨刷：左右擺動，把金幣撥開，不讓人直接投進襪子 */
-const WP=[-.85,.85],WY=8.15,WL=2.7,WS=1.3965,wAng=(at=t)=>Math.sin(at*WS)*1.15,wVel=()=>Math.cos(t*WS)*1.15*WS;
+const WP=[-.85,.85],WY=8.15,WL=1.35,WS=1.3965,wAng=(at=t)=>Math.sin(at*WS)*1.15,wVel=()=>Math.cos(t*WS)*1.15*WS;
 /* 最上面的漏斗：兩片斜板加一小段直的出口；射上去的金幣都先丟進漏斗，再滑到雨刷上 */
 const FW=4.75,FN=.68,FY=9.05,FB=8.72,CHUTE=[[-FW,RIM-.15,-FN,FY],[FW,RIM-.15,FN,FY],[-FN,FY,-FN,FB],[FN,FY,FN,FB]],mouth=y=>FN+(FW-FN)*clamp((y-FY)/(RIM-.15-FY),0,1);
 function slide(o){for(const[x1,y1,x2,y2]of CHUTE){const ex=x2-x1,ey=y2-y1,u=clamp(((o.x-x1)*ex+(o.y-y1)*ey)/(ex*ex+ey*ey),0,1),dx=o.x-x1-ex*u,dy=o.y-y1-ey*u,m=o.r*.92+.1,d=Math.hypot(dx,dy)||.01;if(d>=m)continue;
@@ -507,7 +507,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='23',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='24',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
