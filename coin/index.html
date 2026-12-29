@@ -125,14 +125,14 @@ const SP={x:0,y:4.95,h:1.05,a:0,w:2.6},BUMP=[{x:-2.95,y:4.75,hit:0},{x:2.95,y:4.
 const SX=W-1,S0={x:0,y:.1,z:L+.7},G=26,COST=[1,5,10],AK=[0,6,7];
 let ammo=0,pull=null,recoil=0,sparks=[],lastShot=-1,chSide=1,chOff=0,quake=0;
 /* ---------- 經典推幣機：射銀幣，落到推台變金幣；推下 2 枚金幣換 1 枚銀幣 ---------- */
-let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=48,TOY=260,BONE=16,TOWER=235;
+let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=300,TOY=500,BONE=40,TOWER=350;
 /* 前緣翹起來的斜坡：越靠近邊緣越難往前推，擠不過去的會往上疊 */
 const LZ=L-2,LIFT=1.05,slope=z=>clamp((z-LZ)/2,0,1),lift=z=>LIFT*slope(z)**2;let GRIP=30,SLIDE=.008;
 /* 金幣塔：k 8 小塔 8 枚、k 9 大塔 18 枚。整座往前擠，到邊緣就倒 */
 const COL=[[[0,0]],[[0,-.47],[-.43,.25],[.43,.25]],[[-.43,-.745],[.43,-.745],[-.86,0],[0,0],[.86,0],[-.43,.745],[.43,.745]]],tall=o=>o.k>7,MS=[18,42,150],mass=o=>o.k>7?MS[o.k-8]:o.p===0&&o.z>LZ?1+GRIP*slope(o.z)*(o.l?.5:1):1,colsOf=o=>COL[o.k-8],layers=(o,c)=>o.k===8?8:o.k===9?6:c===3?20:10;
 /* 特級塔 k 10：外圈 6 疊、中間高塔，共 80 枚；倒了要再射 350 發才會補一座 */
 /* 同時兩座、左右各一；superDue 記下一座在第幾發時補上 */
-let superDue=[0,0],ready=false;const NEXT=300,supers=()=>A.filter(o=>o.k===10);
+let superDue=[0,0],ready=false;const NEXT=450,supers=()=>A.filter(o=>o.k===10);
 function callSuper(){if(!ready)return;const i=superDue.findIndex(d=>drops>=d);if(i<0)return;superDue.splice(i,1);const o=supers()[0],side=o?(o.x>0?-1:1):(Math.random()<.5?-1:1);tower(10,side*rnd(2.7,3.3),rnd(12.2,12.9));say('特級金幣塔來了！')}
 function tower(k,x=rnd(-3.9,3.9),z=rnd(11.2,13.4)){const o=add(2,x,5.5,z,k,{vz:0,vy:-7});return o}
 /* 塔落地或倒下的震動：盤子上的金幣跟著跳一下，越靠近邊緣越容易被震下去 */
@@ -143,8 +143,8 @@ function topple(o){jolt(o,o.k===10?12:o.k===9?7:3);colsOf(o).forEach(([cx,cz],c)
  if(o.k===10){superDue.push(drops+NEXT);quake=1;party=7;snow(90);say('特級塔倒啦！\n兄弟同心，金幣滿滿！');snd.slam();snd.fan();return}
  quake=o.k===9?.6:.35;party=Math.max(party,o.k===9?4:2);if(o.k===9)snow(30);say(o.k===9?'大金幣塔倒囉！':'金幣塔倒囉！');snd.slam()}
 /* 拉霸機嵌在背板；小聖誕襪左右滑，金幣投進襪口才會啟動（最多排隊 3 次） */
-const KY=2.95,KW=.68,slotX=()=>Math.sin(t*.45)*(W-1.6);let slotHit=0;
-const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX());if(dx>KW||!(direct?Math.abs(o.y-KY)<.42:py>KY+.3&&o.y<=KY+.3))return;o.tri=1;o.hide=.4;slotHit=.4;spinQ=Math.min(9,spinQ+1);rain.unshift(2);self.__sk=(self.__sk||0)+1;if(!o.shot)self.__sg=(self.__sg||0)+1;snd.bell();say('投進襪子，禮物來了！')};
+const KY=2.95,KW=.5,slotX=()=>Math.sin(t*.45)*(W-1.6);let slotHit=0;
+const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX());if(dx>KW||!(direct?Math.abs(o.y-KY)<.42:py>KY+.3&&o.y<=KY+.3))return;o.tri=1;o.hide=.4;slotHit=.4;spinQ=Math.min(9,spinQ+1);rain.unshift(Math.random()<.2?2:1);self.__sk=(self.__sk||0)+1;if(!o.shot)self.__sg=(self.__sg||0)+1;snd.bell();say('投進襪子了！')};
 const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
 function restock(){if(drops%BONE===0)rain.push(1);if(drops%GIFT===0){rain.push(2);say('有禮物掉進來了！')}if(drops%TOWER===0){tower(9);say('大金幣塔來了！')}if(drops%TOY===0){rain.push(drops/TOY%2?3:4);say(drops/TOY%2?'蕃薯的烤蕃薯來了！':'蘿蔔的紅蘿蔔來了！')}}
@@ -175,7 +175,7 @@ function fly(o,dt){
 let bumps=0,holeT=0,sunk=0,sled=null,got=[0,0,0,0],drops=0,chHit=0;
 const lit=()=>chOff>0?9:chSide,holeOpen=()=>false;
 const letter=()=>{const miss=[0,1,2,3].filter(i=>!got[i]);return{k:5,a:Math.random()<.45&&miss.length?miss[Math.random()*miss.length|0]:Math.random()*4|0}};
-let ODDS=[.14,.11,.015,.16],SIDE=.007,pfOld=[0,0],ph=0,rate=1,surge=9,heat=0,fever=0,combo=0,comboT=0,HOT=90,A=[],t=0,charges=3,chT=0,guard=0,regen=0,spin=null,spinQ=0,rain=[],rainT=0,floats=[],flakes=[],aim=0,party=0,lost=0,won=0,shk=0,sockHit=0;
+let ODDS=[.14,.11,.015,.16],SIDE=.025,pfOld=[0,0],ph=0,rate=1,surge=9,heat=0,fever=0,combo=0,comboT=0,HOT=90,A=[],t=0,charges=3,chT=0,guard=0,regen=0,spin=null,spinQ=0,rain=[],rainT=0,floats=[],flakes=[],aim=0,party=0,lost=0,won=0,shk=0,sockHit=0;
 const sockX=()=>Math.sin(t*.95)*2.5;
 const add=(p,x,y,z,k,extra)=>{const o={p,x,y,z,k,r:R[k],l:0,a:Math.random()*N|0,vx:0,vy:0,vz:0,dx:0,dz:0,...extra};A.push(o);return o};
 const free=(o,l)=>{for(const b of A)if(b!==o&&b.p===o.p&&(b.l===l||b.k>7)){const d=Math.hypot(b.x-o.x,b.z-o.z);if(d<(b.r+o.r)*.74)return false}return true};
@@ -277,12 +277,12 @@ let CUT=.42;
 function roll(){let q=Array.from({length:9},pickSym);const small=q=>linesOf(q).some(l=>q[l[0]]<3);if(small(q)&&Math.random()<CUT)do q=Array.from({length:9},pickSym);while(small(q));
  const f=Math.random(),k=f<.006?5:f<.025?3:f<.044?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
 /* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣，400 是亞寶的 300 枚瘋狂金幣雨） */
-const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(8),()=>[2,2],()=>[1,1,1,1],()=>[3,3,3],()=>[4,4,4],()=>Array(300).fill(400)];
+const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(8),()=>[2],()=>[1,1,1,1],()=>[3,3,3],()=>[4,4,4],()=>Array(300).fill(400)];
 function prize(q){
  const won3=linesOf(q),n=won3.length;if(!n){say('再射一次！');return}
  snd.fan();party=Math.max(party,1.5+n);for(const l of won3)rain.push(...GIFTS[q[l[0]]]());
  /* 一次連越多條，加送越多 */
- if(n===2)rain.push(...coinsN(10));if(n===3)rain.push(2,2,...coinsN(20));if(n>3)rain.push(3,4,2,2,...coinsN(30));
+ if(n===2)rain.push(...coinsN(10));if(n===3)rain.push(2,...coinsN(20));if(n>3)rain.push(3,4,2,...coinsN(30));
  if(won3.some(l=>q[l[0]]===5)){ride=0;snd.sleigh();party=8;snow(90)}else if(n>2)snow(50)}
 function snow(n){if(!calm)for(let i=0;i<n;i++)flakes.push({x:Math.random(),y:-Math.random()*.5,v:rnd(.25,.5),s:rnd(3,8),w:Math.random()*6})}
 function fill(){ready=false;superDue=[0,0];ph=0;lag=Math.PI;
@@ -507,7 +507,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='28',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='29',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
