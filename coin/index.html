@@ -144,7 +144,7 @@ function topple(o){jolt(o,o.k===10?12:o.k===9?7:3);colsOf(o).forEach(([cx,cz],c)
  quake=o.k===9?.6:.35;party=Math.max(party,o.k===9?4:2);if(o.k===9)snow(30);say(o.k===9?'大金幣塔倒囉！':'金幣塔倒囉！');snd.slam()}
 /* 拉霸機嵌在背板；小聖誕襪左右滑，金幣投進襪口才會啟動（最多排隊 3 次） */
 const KY=2.95,KW=.68,slotX=()=>Math.sin(t*.45)*(W-1.6);let slotHit=0;
-const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX());if(dx>KW||!(direct?Math.abs(o.y-KY)<.42:py>KY+.3&&o.y<=KY+.3))return;o.tri=1;o.hide=.4;slotHit=.4;spinQ=Math.min(3,spinQ+1);snd.bell();say('投進襪子了！')};
+const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX());if(dx>KW||!(direct?Math.abs(o.y-KY)<.42:py>KY+.3&&o.y<=KY+.3))return;o.tri=1;o.hide=.4;slotHit=.4;spinQ=Math.min(9,spinQ+1);rain.unshift(2);self.__sk=(self.__sk||0)+1;if(!o.shot)self.__sg=(self.__sg||0)+1;snd.bell();say('投進襪子，禮物來了！')};
 const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
 function restock(){if(drops%BONE===0)rain.push(1);if(drops%GIFT===0){rain.push(2);say('有禮物掉進來了！')}if(drops%TOWER===0){tower(9);say('大金幣塔來了！')}if(drops%TOY===0){rain.push(drops/TOY%2?3:4);say(drops/TOY%2?'蕃薯的烤蕃薯來了！':'蘿蔔的紅蘿蔔來了！')}}
@@ -242,7 +242,7 @@ function step(dt){
   if(o.p===6){fly(o,dt);if(o.dead)A.splice(i,1);continue}
   if(o.hide>0){o.hide-=dt;o.x=slotX();o.y=KY-.75;o.vx=0;o.vy=-1;continue}
   if(o.p===4){
-   o.vy-=(o.slow?7:20)*dt;o.x+=o.vx*dt;o.age=(o.age||0)+dt;const py=o.y;o.y+=o.vy*dt;if(o.k!==5)o.a=(o.a+dt*6)%N;if(o.shot)inSock(o,0,py);
+   o.vy-=(o.slow?7:20)*dt;o.x+=o.vx*dt;o.age=(o.age||0)+dt;const py=o.y;o.y+=o.vy*dt;if(o.k!==5)o.a=(o.a+dt*6)%N;if(!o.k)inSock(o,0,py); /* 射的、中獎掉下來的金幣，進襪子都算 */
 if(o.chute){if(o.y>FB-.3)slide(o);else if(!o.wiped&&o.y>WY-WL-.4){const a=wAng(),x0=WP[Math.abs(a)<.12?(o.x<0?0:1):a>0?0:1],q=clamp((WY-o.y)/Math.cos(a),.25,WL*.8),c=x0+Math.sin(a)*q;o.x+=clamp(c-o.x,-7*dt,7*dt);o.vx*=.9} /* 出口下面離雨刷近一點才放手 */}
      if(o.age<8&&o.k<2)wipe(o);if(o.age<8&&o.k<2)for(const[qx,qy]of pegs){const dx=o.x-qx,dy=o.y-qy,m=o.r*.92+.13,d=Math.hypot(dx,dy);if(d<m){const nx=dx/(d||1)+(Math.abs(dx)<.03?rnd(-.4,.4):0),ny=dy/(d||1);o.x=qx+nx*m;o.y=qy+ny*m;const v=o.vx*nx+o.vy*ny;if(v<0){o.vx-=1.45*v*nx;o.vy-=1.45*v*ny;if(v<-2)snd.peg()}}}
    if(Math.abs(o.x)>W-o.r){o.x=clamp(o.x,-W+o.r,W-o.r);o.vx*=-.5}
@@ -277,7 +277,7 @@ let CUT=.42;
 function roll(){let q=Array.from({length:9},pickSym);const small=q=>linesOf(q).some(l=>q[l[0]]<3);if(small(q)&&Math.random()<CUT)do q=Array.from({length:9},pickSym);while(small(q));
  const f=Math.random(),k=f<.006?5:f<.025?3:f<.044?4:-1;if(k>=0)for(const i of LINES[Math.random()*8|0])q[i]=k;return q}
 /* 每條線的獎；全部從最上面掉下來（200 是一枚一枚慢慢掉的金幣，400 是亞寶的 300 枚瘋狂金幣雨） */
-const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(5),()=>[2],()=>[1,1,1],()=>[3,3],()=>[4,4],()=>Array(300).fill(400)];
+const coinsN=n=>Array(n).fill(200),GIFTS=[()=>coinsN(8),()=>[2,2],()=>[1,1,1,1],()=>[3,3,3],()=>[4,4,4],()=>Array(300).fill(400)];
 function prize(q){
  const won3=linesOf(q),n=won3.length;if(!n){say('再射一次！');return}
  snd.fan();party=Math.max(party,1.5+n);for(const l of won3)rain.push(...GIFTS[q[l[0]]]());
@@ -507,7 +507,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='26',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='27',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
