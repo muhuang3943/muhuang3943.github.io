@@ -148,10 +148,10 @@ const inSock=(o,direct,py)=>{if(o.tri||o.k)return;const dx=Math.abs(o.x-slotX())
 const m=()=>0,val=k=>VAL[k],ev=()=>{},rules=()=>{};
 /* 射著射著，獎品會自己補進來 */
 function restock(){if(drops%BONE===0)rain.push(1);if(drops%GIFT===0){rain.push(2);say('有禮物掉進來了！')}if(drops%TOWER===0){tower(9);say('大金幣塔來了！')}if(drops%TOY===0){rain.push(drops/TOY%2?3:4);say(drops/TOY%2?'蕃薯的烤蕃薯來了！':'蘿蔔的紅蘿蔔來了！')}}
-/* 九宮格上緣的兩支雨刷：左右擺動，把金幣撥開，不讓人直接投進襪子 */
-const WP=[-.85,.85],WY=8.15,WL=1.35,WS=1.3965,wAng=(at=t)=>Math.sin(at*WS)*1.15,wVel=()=>Math.cos(t*WS)*1.15*WS;
+/* 兩支雨刷，轉軸金珠直接接在漏斗出口最下緣（WP=±FN、WY=FB）：左右擺動，把金幣撥開，不讓人直接投進襪子 */
+const WP=[-.8,.8],WY=8.72,WL=1.35,WS=1.3965,wAng=(at=t)=>Math.sin(at*WS)*1.15,wVel=()=>Math.cos(t*WS)*1.15*WS;
 /* 最上面的漏斗：兩片斜板加一小段直的出口；射上去的金幣都先丟進漏斗，再滑到雨刷上 */
-const FW=4.75,FN=.68,FY=9.05,FB=8.72,CHUTE=[[-FW,RIM-.15,-FN,FY],[FW,RIM-.15,FN,FY],[-FN,FY,-FN,FB],[FN,FY,FN,FB]],mouth=y=>FN+(FW-FN)*clamp((y-FY)/(RIM-.15-FY),0,1);
+const FW=4.75,FN=.8,FY=9.05,FB=8.72,CHUTE=[[-FW,RIM-.15,-FN,FY],[FW,RIM-.15,FN,FY],[-FN,FY,-FN,FB],[FN,FY,FN,FB]],mouth=y=>FN+(FW-FN)*clamp((y-FY)/(RIM-.15-FY),0,1);
 function slide(o){for(const[x1,y1,x2,y2]of CHUTE){const ex=x2-x1,ey=y2-y1,u=clamp(((o.x-x1)*ex+(o.y-y1)*ey)/(ex*ex+ey*ey),0,1),dx=o.x-x1-ex*u,dy=o.y-y1-ey*u,m=o.r*.92+.1,d=Math.hypot(dx,dy)||.01;if(d>=m)continue;
   const nx=dx/d,ny=dy/d;o.x=x1+ex*u+nx*m;o.y=y1+ey*u+ny*m;const v=o.vx*nx+o.vy*ny;if(v<0){o.vx-=1.2*v*nx;o.vy-=1.2*v*ny;if(v<-3)snd.peg()}}}
 function wipe(o){
@@ -410,7 +410,7 @@ function chute(){
  g.setLineDash([]);for(const q of[p[0],p[5]]){disc(g,q[0],q[1],.24*k,.24*k,'#b9861a');disc(g,q[0],q[1],.18*k,.18*k,'#ffd35c')}}
 function wipers(){
  const a=wAng(),line=(p,q,c,w,o=0)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(p[0]+o,p[1]+o);g.lineTo(q[0]+o,q[1]+o);g.stroke()};g.lineCap='round';
- for(const x of WP){const at=q=>P(x+Math.sin(a)*q,WY-Math.cos(a)*q,.25),p=at(0),m=at(WL*.42),e=at(WL),k=p[2];
+ for(const x of WP){const at=q=>P(x+Math.sin(a)*q,WY-Math.cos(a)*q,.12),p=at(0),m=at(WL*.42),e=at(WL),k=p[2];
   line(p,e,'#0d2c4a40',.3*k,.12*k);line(p,e,'#17406b',.17*k);line(m,e,'#17406b',.34*k);line(m,e,'#eaf5fa',.18*k);disc(g,p[0],p[1],.27*k,.27*k,'#b9861a');disc(g,p[0],p[1],.2*k,.2*k,'#ffd35c');disc(g,p[0]-.06*k,p[1]-.07*k,.07*k,.07*k,'#fff')}}
 /* 會滑動的小聖誕襪 */
 function sock(){
@@ -426,7 +426,7 @@ function sling(){
 function draw(){
  if(!bg)return;g.clearRect(0,0,vw,vh);g.save();if(!calm&&(shk>0||quake>0))g.translate(Math.sin(t*90)*(shk*10+quake*16),Math.cos(t*77)*quake*14);
  g.drawImage(bg,0,0,vw,vh);
- slot();wipers();chute();
+ slot();chute();wipers();
  for(const[x,y,i]of pegs){const[a,b,s]=P(x,y,.1);post(x,y)}
  if(m('bump'))for(const q of BUMP){const[a,b,k]=P(q.x,q.y,.1),r=BR*k*(q.hit>0?1.22:1);g.fillStyle='#0d2c4a33';g.beginPath();g.arc(a+r*.2,b+r*.28,r,0,TAU);g.fill();const w=g.createRadialGradient(a-r*.4,b-r*.4,r*.1,a,b,r);w.addColorStop(0,'#fff');w.addColorStop(1,q.hit>0?'#ffd76a':'#a9cdea');g.fillStyle=w;g.beginPath();g.arc(a,b,r,0,TAU);g.fill();g.strokeStyle='#4d8fc6';flake(g,a,b,r*.6)}
  
@@ -507,7 +507,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='24',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='25',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
