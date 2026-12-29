@@ -115,15 +115,17 @@ const R=[.42,.5,.66,.72,.72,.6,1,.8,.46,.94,1.3],VAL=[1,3,7,12,12,5,0,0,8,18,80]
 let RZ=17.6;const W=6.2,L=19,H=.6,TH=.13,PMIN=7.9,PMAX=10.1,TOP=9,RIM=11.3,WG=W+.75,WF=W+1.1,XM=W-.5; /* 檯面半寬、深度 */
 const pegs=[];[[5.55,5],[4.7,4],[3.85,5]].forEach(([y,e],r)=>{for(let x=-e;x<=e;x+=2)pegs.push([x,y,r])}); /* 小圓點 */
 /* 兩層長推板：上下層反方向，輪流往前推 */
-const LAY='two-3',TIER=[1.2,1],HY=p=>p===0?0:p===1?H:H+.65,wave=()=>.5-.5*Math.cos(ph*TAU/4.6);
-let f2=5.1;const shelves=()=>{const w=wave();f2=3+2.1*(1-w);pf=PMIN+(PMAX-PMIN)*w};
-const front=p=>p===1?pf:f2,back=p=>p===0?pf:p===1?f2:0,down=p=>p===1.2?1:0;
+const LAY='two-3',TIER=[1.2,1],HY=p=>p===0?0:p===1?H:H+.65,wave=i=>.5-.5*Math.cos(ph*TAU/4.6+(i?lag:0)),sd=o=>o.x<0?0:1;
+/* 推台分左右：lag 是右邊和左邊的時間差，從 0 慢慢拉開到半圈，舊紀錄的金幣才不會被突然推走 */
+let lag=0;
+const f2=[5.1,5.1],pf=[PMIN,PMIN];const shelves=()=>{for(const i of[0,1]){const w=wave(i);f2[i]=3+2.1*(1-w);pf[i]=PMIN+(PMAX-PMIN)*w}};
+const front=(p,i)=>p===1?pf[i]:f2[i],back=(p,i)=>p===0?pf[i]:p===1?f2[i]:0,down=p=>p===1.2?1:0;
 const SP={x:0,y:4.95,h:1.05,a:0,w:2.6},BUMP=[{x:-2.95,y:4.75,hit:0},{x:2.95,y:4.75,hit:0}],BR=.5,CHX=4.15,CHY=2.35,HX=0,HZ=8.2;
 /* 彈弓：S 是發射點；目標 {x,y,z} 落在背板或檯面 */
 const SX=W-1,S0={x:0,y:.1,z:L+.7},G=26,COST=[1,5,10],AK=[0,6,7];
 let ammo=0,pull=null,recoil=0,sparks=[],lastShot=-1,chSide=1,chOff=0,quake=0;
 /* ---------- 經典推幣機：射銀幣，落到推台變金幣；推下 2 枚金幣換 1 枚銀幣 ---------- */
-let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=65,TOY=260,BONE=22,TOWER=235;
+let coins=100,best=100,gold=0,phase='play',sim=false,GIFT=48,TOY=260,BONE=16,TOWER=235;
 /* 前緣翹起來的斜坡：越靠近邊緣越難往前推，擠不過去的會往上疊 */
 const LZ=L-2,LIFT=1.05,slope=z=>clamp((z-LZ)/2,0,1),lift=z=>LIFT*slope(z)**2;let GRIP=30,SLIDE=.008;
 /* 金幣塔：k 8 小塔 8 枚、k 9 大塔 18 枚。整座往前擠，到邊緣就倒 */
@@ -173,7 +175,7 @@ function fly(o,dt){
 let bumps=0,holeT=0,sunk=0,sled=null,got=[0,0,0,0],drops=0,chHit=0;
 const lit=()=>chOff>0?9:chSide,holeOpen=()=>false;
 const letter=()=>{const miss=[0,1,2,3].filter(i=>!got[i]);return{k:5,a:Math.random()<.45&&miss.length?miss[Math.random()*miss.length|0]:Math.random()*4|0}};
-let ODDS=[.14,.11,.015,.16],SIDE=.01,pfOld=0,ph=0,rate=1,surge=9,heat=0,fever=0,combo=0,comboT=0,HOT=90,A=[],t=0,pf=PMIN,charges=3,chT=0,guard=0,regen=0,spin=null,spinQ=0,rain=[],rainT=0,floats=[],flakes=[],aim=0,party=0,lost=0,won=0,shk=0,sockHit=0;
+let ODDS=[.14,.11,.015,.16],SIDE=.007,pfOld=[0,0],ph=0,rate=1,surge=9,heat=0,fever=0,combo=0,comboT=0,HOT=90,A=[],t=0,charges=3,chT=0,guard=0,regen=0,spin=null,spinQ=0,rain=[],rainT=0,floats=[],flakes=[],aim=0,party=0,lost=0,won=0,shk=0,sockHit=0;
 const sockX=()=>Math.sin(t*.95)*2.5;
 const add=(p,x,y,z,k,extra)=>{const o={p,x,y,z,k,r:R[k],l:0,a:Math.random()*N|0,vx:0,vy:0,vz:0,dx:0,dz:0,...extra};A.push(o);return o};
 const free=(o,l)=>{for(const b of A)if(b!==o&&b.p===o.p&&(b.l===l||b.k>7)){const d=Math.hypot(b.x-o.x,b.z-o.z);if(d<(b.r+o.r)*.74)return false}return true};
@@ -185,11 +187,18 @@ function relax(g,p){
    let d=Math.hypot(dx,dz);if(d>=m-.012)continue;if(d<.01){dx=.01;d=.01}const q=Math.min(.07,m-d)/d,f0=dz>0?.3:.7,wa=f0/mass(a),wb=(1-f0)/mass(b),fa=wa/(wa+wb);a.x-=dx*q*fa;a.z-=dz*q*fa;b.x+=dx*q*(1-fa);b.z+=dz*q*(1-fa)}}
   for(const o of g)bound(o,p)}
  if(p===0){let up=2;for(let i=g.length-1;i>=0&&up;i--){const a=g[i];if(a.l>2||a.k>2)continue;for(let j=i+1;j<g.length;j++){const b=g[j],dz=b.z-a.z;if(dz>1.2)break;if(b.k<8&&Math.hypot(b.x-a.x,dz)<(a.r+b.r)*.72&&free(a,a.l+1)){a.l++;up--;break}}}}
- if(p===0&&guard<=0&&pf>pfOld)for(const o of g){const e=Math.abs(o.x)-W+1.1;if(e>0&&o.z>RZ)o.x+=Math.sign(o.x)*SIDE*Math.min(1,e)}
+ if(p===0&&guard<=0)for(const o of g){if(pf[sd(o)]<=pfOld[sd(o)])continue;const e=Math.abs(o.x)-W+1.1;if(e>0&&o.z>RZ)o.x+=Math.sign(o.x)*SIDE*Math.min(1,e)}
 }
 function bound(o,p){
- if(p>0){if(o.z<back(p)+o.r)o.z=back(p)+o.r;o.x=clamp(o.x,-W+o.r,W-o.r)}
- else{if(o.z<pf+o.r)o.z=pf+o.r;if(o.z<RZ||guard>0)o.x=clamp(o.x,-W+o.r,W-o.r)}
+ if(p<1.2)wall(o,p);
+ if(p>0){if(o.z<o.r)o.z=o.r;o.x=clamp(o.x,-W+o.r,W-o.r)}
+ else if(o.z<RZ||guard>0)o.x=clamp(o.x,-W+o.r,W-o.r)
+}
+/* 推板正面往前推；壓在左右交界的，順順滑到旁邊 */
+function wall(o,p){
+ const i=sd(o),F=back(p,i),G=back(p,1-i),a=Math.abs(o.x),q=i?1:-1;
+ if(o.z<F+o.r){if(F-o.z>a&&G<F-.3&&o.z>G){o.x-=q*Math.min(.09,a+.02);return}o.z=F+o.r}
+ if(a<o.r&&o.z<G+o.r){if(o.z<=G)o.x+=q*Math.min(.05,o.r-a);else{const dz=o.z-G,d=Math.hypot(a,dz)||.01,e=Math.min(.07,o.r-d);if(e>0){o.x+=q*a/d*e;o.z+=dz/d*e}}}
 }
 function level(p,push){
  const all=A.filter(o=>o.p===p),ls=[[],[],[],[]];for(const o of all){o.ox=o.x;o.oz=o.z;if(p===0&&o.z>LZ&&o.k<8)o.z-=SLIDE*slope(o.z);if(o.kx||o.kz){o.x+=(o.kx||0)/60;o.z+=(o.kz||0)/60;o.kx=(o.kx||0)*.86;o.kz=(o.kz||0)*.86;if(Math.abs(o.kx)+Math.abs(o.kz)<.05)o.kx=o.kz=0}ls[o.l].push(o)}
@@ -198,7 +207,7 @@ function level(p,push){
   if(l)for(const o of g){let n=0,sx=0,sz=0,near=null,nd=9;for(const b of ls[l-1]){const d=Math.hypot(b.x-o.x,b.z-o.z);if(d<(b.r+o.r)*.86){n++;sx+=b.x-b.ox;sz+=b.z-b.oz;if(d<nd){nd=d;near=b}}}
    if(n){o.x+=sx/n;o.z+=sz/n}
    if(!n||(n===1&&nd>near.r*.95)){if(free(o,l-1)){o.l=l-1}else if(near){o.x+=(o.x-near.x)*.03;o.z+=(o.z-near.z)*.03}else o.z+=.02}}
-  else if(push)for(const o of g)o.z+=push;
+  else if(push)for(const o of g)o.z+=push[sd(o)];
   relax(g,p);
   if(l&&p===0)for(const T of ls[0])if(T.k>7)for(const o of g){const dx=o.x-T.x,dz=o.z-T.z,d=Math.hypot(dx,dz)||.01,q=o.r+T.r;if(d<q){const e=Math.min(.08,q-d);o.x+=dx/d*e;o.z+=dz/d*e}}
  }
@@ -219,16 +228,16 @@ function gadget(o){
  if(m('bump'))for(const b of BUMP){const dx=o.x-b.x,dy=o.y-b.y,m=o.r*.92+BR,d=Math.hypot(dx,dy)||.01;if(d<m){const nx=dx/d,ny=dy/d;o.x=b.x+nx*m;o.y=b.y+ny*m;o.vx=nx*6;o.vy=ny*6;b.hit=.25;snd.boing();ev('bump');score++;won++;floats.push({x:b.x,y:b.y,t:.3,v:1,b:1});if(false){bumps=0;rain.push(2);say('雪球集滿，掉禮物！');snd.fan()}}}
 }
 function step(dt){
- t+=dt;const old=pf;
+ t+=dt;const old=[...pf];
  if(fever>0&&(fever-=dt)<=0){say('狂熱結束，再來一次！')}
  if((surge-=dt)<-2.2)surge=rnd(9,18); /* 平常偶爾也會突然暴衝 */
  if(storm>0){storm-=dt;party=Math.max(party,.5)}
- rate+=((storm>0?2.6:fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=f2;shelves();
- if(comboT>0&&(comboT-=dt)<=0)combo=0;const push=pf-old;pfOld=old;
+ rate+=((storm>0?2.6:fever>0?1.9:surge<0?1.6:1)*(1+m('fast')*.2)-rate)*Math.min(1,dt*3);ph+=dt*rate;const o2=[...f2];if(lag<Math.PI)lag=Math.min(Math.PI,lag+dt*.3);shelves();
+ if(comboT>0&&(comboT-=dt)<=0)combo=0;const push=pf.map((v,i)=>v-old[i]);pfOld=old;
  if(guard>0)guard-=dt;if(party>0)party-=dt;if(coins<10&&(regen+=dt)>5){regen=0;coins++}if(slotHit>0)slotHit-=dt;if(shk>0)shk-=dt;
  if(rain.length&&(rainT-=dt)<0){const raw=rain.shift();rainT=raw>399?.045:raw>199?(rain.length>12?.16:.3):.13;const k=raw%100,q=k===5?letter():{};if(raw===200){q.chute=1;q.x=rnd(-3.4,3.4);q.y=RIM-.3}if(raw>399){storm=5;q.vy=-rnd(0,6);q.vx=rnd(-2,2);if(!calm)quake=Math.max(quake,.06)}add(4,rnd(1-W,W-1),TOP,.3,k,q)}
  machines(dt);rules(dt);callSuper();
- level(1.2,f2-o2);level(1,push);level(0,0);
+ level(1.2,f2.map((v,i)=>v-o2[i]));level(1,push);level(0,0);
  for(let i=A.length-1;i>=0;i--){const o=A[i];
   if(o.p===6){fly(o,dt);if(o.dead)A.splice(i,1);continue}
   if(o.hide>0){o.hide-=dt;o.x=slotX();o.y=KY-.75;o.vx=0;o.vy=-1;continue}
@@ -239,8 +248,8 @@ if(o.chute){if(o.y>FB-.3)slide(o);else if(!o.wiped&&o.y>WY-WL-.4){const a=wAng()
    if(Math.abs(o.x)>W-o.r){o.x=clamp(o.x,-W+o.r,W-o.r);o.vx*=-.5}
    if(py>1.95&&o.y<=1.95&&!o.free&&false){spinQ++;sockHit=.5;ev('sock');snd.bell()}
    if(o.y<HY(1.2)+o.r){o.p=1.2;o.shot=0;o.z=o.r+rnd(.02,.35);o.a|=0;place(o);impact(o,1.1)}
-  }else if(o.p>=1&&o.p<2){if(o.z>front(o.p))fallTable(o)}
-  else if(o.p===2){o.vy-=22*dt;o.y+=o.vy*dt;o.z=Math.max(o.z+o.vz*dt,(o.src?front(o.src):pf)+o.r*.8);const to=o.to||0;if(o.y<=HY(to)+.1){o.p=to;bound(o,to);place(o);if(o.k>7){impact(o,o.k===10?12:o.k===9?9:6);jolt(o,o.k===10?16:o.k===9?9:4);quake=o.k===10?.9:o.k===9?.5:.32;snd.slam()}else impact(o,.8)}}
+  }else if(o.p>=1&&o.p<2){if(o.z>front(o.p,sd(o)))fallTable(o)}
+  else if(o.p===2){o.vy-=22*dt;o.y+=o.vy*dt;o.z=Math.max(o.z+o.vz*dt,(o.src?front(o.src,sd(o)):pf[sd(o)])+o.r*.8);const to=o.to||0;if(o.y<=HY(to)+.1){o.p=to;bound(o,to);place(o);if(o.k>7){impact(o,o.k===10?12:o.k===9?9:6);jolt(o,o.k===10?16:o.k===9?9:4);quake=o.k===10?.9:o.k===9?.5:.32;snd.slam()}else impact(o,.8)}}
   else if(o.p===0){if(o.k>7&&o.z>L-.12){A.splice(i,1);topple(o);continue}if(o.z>L){o.p=3;o.win=1;o.vz=1.6+Math.min(3,(o.kz||0)*.5);o.vy=-.5}else if(Math.abs(o.x)>W){o.p=3;o.win=0;o.vx=Math.sign(o.x)*1.6;o.vy=-.5}}
   else if(o.p===5){o.age+=dt;if(o.age>.35){A.splice(i,1);win(o);ev('hole');if(++sunk>=HN&&!sled){sunk=0;callSled()}}}
   else{o.vy-=20*dt;o.x+=o.vx*dt;o.z+=o.vz*dt;o.y+=o.vy*dt;if(o.y<-2.2){A.splice(i,1);if(o.win)win(o);else{if(o.k===10)superDue.push(drops+NEXT);lost+=VAL[o.k];snd.miss();if(o.k>1)say('啊！獎品從旁邊溜走了')}}}
@@ -276,12 +285,12 @@ function prize(q){
  if(n===2)rain.push(...coinsN(10));if(n===3)rain.push(2,2,...coinsN(20));if(n>3)rain.push(3,4,2,2,...coinsN(30));
  if(won3.some(l=>q[l[0]]===5)){ride=0;snd.sleigh();party=8;snow(90)}else if(n>2)snow(50)}
 function snow(n){if(!calm)for(let i=0;i<n;i++)flakes.push({x:Math.random(),y:-Math.random()*.5,v:rnd(.25,.5),s:rnd(3,8),w:Math.random()*6})}
-function fill(){ready=false;superDue=[0,0];ph=0;
- A=[];t=0;pf=PMIN;
+function fill(){ready=false;superDue=[0,0];ph=0;lag=Math.PI;
+ A=[];t=0;
  const nx=Math.floor((W*2-.9)/.87)+1;
  shelves();
  for(let z=PMAX+.5,r=0;z<L-.3;z+=.78,r++)for(let i=0;i<nx-(r%2);i++)if(Math.random()<.9)add(0,.45-W+i*.87+(r%2)*.43+rnd(-.05,.05),0,z,0);
- for(const p of TIER)for(let z=back(p)+.45;z<front(p)-.2;z+=.8)for(let i=0;i<nx-1;i++)if(Math.random()<.85)add(p,.6-W+i*.92+rnd(-.05,.05),HY(p),z,0);
+ for(const p of TIER)for(let i=0;i<nx-1;i++){const x=.6-W+i*.92+rnd(-.05,.05),q=x<0?0:1;for(let z=back(p,q)+.45;z<front(p,q)-.2;z+=.8)if(Math.random()<.85)add(p,x,HY(p),z,0)}
  for(const[x,z,k]of[[-3.6,15.6,3],[3.5,15.2,4],[0,14.6,2],[-4.6,12.6,2],[4.7,12.4,2],[1.6,17,1],[-1.6,17.2,1],[4.6,16.6,1],[-4.8,14,1],[3.4,11.2,1],[-1.9,15,8],[2.2,13.6,9]]){A=A.filter(o=>o.p!==0||Math.hypot(o.x-x,o.z-z)>R[k]+.35);add(0,x,0,z,k)}
  for(let i=0;i<120;i++)place(add(0,rnd(-5,5),TH,rnd(PMAX+.5,L-1.3),0));
  const c=coins,b=best;for(let i=0;i<520;i++)step(1/60);coins=c;best=b;floats=[];party=heat=fever=combo=comboT=bumps=sunk=0;sled=null;got=[0,0,0,0];holeT=6;lastShot=-1;sparks=[];won=lost=0;ready=true;A=A.filter(o=>o.p<2);say('左右移動，放手發射\n進襪子就轉拉霸！');
@@ -349,7 +358,7 @@ function stack(o){
 function item(o){
  if(o.k>7){stack(o);return}
  const[x,y,s]=P(o.x,o.y,o.z),r=o.r*s;
- if(o.p===6){const h=o.k>5?1:Math.max(.22,Math.abs(Math.cos(o.age*17))),[a,b,q]=P(o.x,o.z<f2?HY(1.2):o.z<pf?H:0,o.z);g.fillStyle='#0d2c4a30';g.beginPath();g.ellipse(a,b,o.r*q,o.r*q*.7,0,0,TAU);g.fill();g.save();g.translate(x,y);if(o.k>5)g.rotate(o.age*12);g.drawImage(o.k>5?up[o.k]:silvS[0],-r,-r*h,r*2,r*2*h);g.restore();return}
+ if(o.p===6){const h=o.k>5?1:Math.max(.22,Math.abs(Math.cos(o.age*17))),[a,b,q]=P(o.x,o.z<f2[sd(o)]?HY(1.2):o.z<pf[sd(o)]?H:0,o.z);g.fillStyle='#0d2c4a30';g.beginPath();g.ellipse(a,b,o.r*q,o.r*q*.7,0,0,TAU);g.fill();g.save();g.translate(x,y);if(o.k>5)g.rotate(o.age*12);g.drawImage(o.k>5?up[o.k]:silvS[0],-r,-r*h,r*2,r*2*h);g.restore();return}
  if(o.p===4){const w=o.k===5?1:o.k<2?Math.max(.25,Math.abs(Math.cos(o.y*2.2))):1;g.drawImage((o.shot&&!o.k?silvS:flat[o.k])?.[o.a|0]||up[o.k],x-r*w,y-r,r*2*w,r*2);return}
  const dy=CY-o.y,dz=CZ-o.z,q=dy/Math.hypot(dy,dz,o.x);
  if(o.p<2){g.fillStyle='#0d2c4a3a';g.beginPath();g.ellipse(x+r*.12,y+r*.16,r*1.04,r*q*1.04,0,0,TAU);g.fill()}
@@ -424,14 +433,15 @@ function draw(){
  for(const o of A)if(o.p===3&&!o.win)item(o);
  g.drawImage(tb,0,0,vw,vh);
  for(const o of A)if(o.p===5){const r0=o.r;g.globalAlpha=clamp(1.2-o.age*3,0,1);o.r=r0*(1-o.age*1.6);item(o);o.r=r0;g.globalAlpha=1}
- poly(g,'#17406b33',[-W,0,pf],[W,0,pf],[W,0,pf+.5],[-W,0,pf+.5]);
+ for(const i of[0,1]){const a=i?0:-W,b=i?W:0,z=pf[i];poly(g,'#17406b33',[a,0,z],[b,0,z],[b,0,z+.5],[a,0,z+.5])}
  if(fever>0){g.globalAlpha=calm?.16:.14+.1*Math.sin(t*9);poly(g,'#ffb52e',[-WG,RIM+.4,0],[WG,RIM+.4,0],[WG,1.1,L],[WG,-1.2,L],[-WG,-1.2,L],[-WG,1.1,L]);g.globalAlpha=1}
- for(const p of[1,1.2]){const y=HY(p),y0=HY(down(p)),z=front(p),zb=back(p),i=p===1.2,[,a]=P(0,y,zb),[,b]=P(0,y,z);
-  if(p>1)poly(g,'#17406b33',[-W,y0,z],[W,y0,z],[W,y0,z+.4],[-W,y0,z+.4]);
-  poly(g,grad(g,0,a,0,b+1,...(i?['#7fb2dc','#b4d8f2']:['#4d8fc6','#7fb8e2'])),[-W,y,zb],[W,y,zb],[W,y,z],[-W,y,z]);
-  const e=P(0,y0,z);poly(g,i?'#17406b':'#d5303e',[-W,y,z],[W,y,z],[W,y0,z],[-W,y0,z]);
-  for(let x=-W;x<W-.5;x+=1)poly(g,i?'#7ea3dc':'#fff',[x+.1,y0,z],[x+.5,y0,z],[x+.75,y,z],[x+.35,y,z]);
-  poly(g,'#fff',[-W,y,z-.14],[W,y,z-.14],[W,y-.08,z],[-W,y-.08,z])}
+ for(const p of[1,1.2])for(const h of[0,1]){const x0=h?0:-W,x1=h?W:0,y=HY(p),y0=HY(down(p)),z=front(p,h),zb=back(p,h),i=p===1.2,[,a]=P(0,y,zb),[,b]=P(0,y,z);
+  if(p>1)poly(g,'#17406b33',[x0,y0,z],[x1,y0,z],[x1,y0,z+.4],[x0,y0,z+.4]);
+  poly(g,grad(g,0,a,0,b+1,...(i?['#7fb2dc','#b4d8f2']:['#4d8fc6','#7fb8e2'])),[x0,y,zb],[x1,y,zb],[x1,y,z],[x0,y,z]);
+  const e=P(0,y0,z);poly(g,i?'#17406b':'#d5303e',[x0,y,z],[x1,y,z],[x1,y0,z],[x0,y0,z]);
+  for(let x=x0+.03;x<x1-.5;x+=1.03)poly(g,i?'#7ea3dc':'#fff',[x+.1,y0,z],[x+.5,y0,z],[x+.75,y,z],[x+.35,y,z]);
+  poly(g,'#fff',[x0,y,z-.14],[x1,y,z-.14],[x1,y-.08,z],[x0,y-.08,z])
+  if(h){const m=Math.max(z,front(p,0)),n=Math.min(zb,back(p,0));poly(g,'#17406b66',[-.035,y,n],[.035,y,n],[.035,y,m],[-.035,y,m])}}
  const by=(a,b)=>a.l-b.l||a.z-b.z;for(const p of TIER)A.filter(o=>o.p===p).sort(by).forEach(item);
  {const[a,b,s]=P(sockX(),1.95,.3),z=(.95+m('sock')*.25)*s*(sockHit>0?1.2:1);sock();A.filter(o=>o.p===4&&!(o.hide>0)).forEach(item);}
  const tray=A.filter(o=>o.p===0).sort(by);tray.forEach(o=>{if(!tall(o))item(o)});
@@ -473,11 +483,11 @@ $('snd').onclick=()=>{on=!on;wake()};
 addEventListener('keydown',e=>{const k={ArrowLeft:-.5,ArrowRight:.5}[e.key];if(k){S0.x=clamp(S0.x+k,-SX,SX);e.preventDefault()}if(e.key===' '&&e.target===document.body){e.preventDefault();wake();shoot()}});
 
 /* ---------- 存檔 ---------- */
-const KEY='yam-radish-pusher-3',state=()=>({v:3,L:LAY,rain,gold,superDue,coins:coins+A.filter(o=>o.p===6||o.p===4&&o.shot&&!o.k).length,best,on,t,ph,drops,items:A.filter(o=>o.p<2).map(o=>[o.p,+o.x.toFixed(2),+o.z.toFixed(2),o.k,o.l,o.a|0])});
+const KEY='yam-radish-pusher-3',state=()=>({v:3,L:LAY,rain,gold,superDue,coins:coins+A.filter(o=>o.p===6||o.p===4&&o.shot&&!o.k).length,best,on,t,ph,lag,drops,items:A.filter(o=>o.p<2).map(o=>[o.p,+o.x.toFixed(2),+o.z.toFixed(2),o.k,o.l,o.a|0])});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}};
 function start(d){
  if(!d?.items)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
- if(d?.v===3&&Array.isArray(d.items)&&d.items.length>20){coins=d.coins|0;best=d.best|0;gold=d.gold&1;rain=Array.isArray(d.rain)?d.rain.filter(n=>n>=0&&n<500&&R[n%100]):[];superDue=Array.isArray(d.superDue)?d.superDue.map(Number):[];on=d.on!==false;t=+d.t||0;ph=+d.ph||0;drops=d.drops|0;shelves();if(d.L!==LAY){const c=coins,b=best;fill();coins=c;best=b}else for(const[p,x,z,k,l,a]of d.items)if(R[k])add(p,x,HY(p)+l*TH,z,k,{l,a});if(!A.some(tall)){tower(9,1.8,12);tower(8,-1.8,12)}}
+ if(d?.v===3&&Array.isArray(d.items)&&d.items.length>20){coins=d.coins|0;best=d.best|0;gold=d.gold&1;rain=Array.isArray(d.rain)?d.rain.filter(n=>n>=0&&n<500&&R[n%100]):[];superDue=Array.isArray(d.superDue)?d.superDue.map(Number):[];on=d.on!==false;t=+d.t||0;ph=+d.ph||0;lag=clamp(+d.lag||0,0,Math.PI);drops=d.drops|0;shelves();if(d.L!==LAY){const c=coins,b=best;fill();coins=c;best=b}else for(const[p,x,z,k,l,a]of d.items)if(R[k])add(p,x,HY(p)+l*TH,z,k,{l,a});if(!A.some(tall)){tower(9,1.8,12);tower(8,-1.8,12)}}
  else{fill();try{const o=JSON.parse(localStorage.getItem('yam-radish-pusher'));if(o?.v===1){coins=Math.max(100,o.coins|0);best=Math.max(coins,o.best|0)}}catch{}}
  while(supers().length+superDue.length<2)superDue.push(0);ready=true;
  const ro=new ResizeObserver(size);ro.observe(cv);document.fonts?.ready.then(()=>draw());
@@ -497,7 +507,7 @@ self.__run=(n,aimed=0,every=20,c={})=>{const o=on;on=false;if(c.odds)ODDS=c.odds
  on=o;w.sort((a,b)=>a-b);return{fell,first100:h.f/100,all:won/drops,late:(won-w0)/(drops-d0),lost:lost/drops,sp:self.__sp/drops,b99:w[w.length*.99|0],max:w[w.length-1],n:A.length}};
 start();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-const VER='22',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
+const VER='23',fresh=()=>fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():VER).then(v=>{v=v.trim();let seen='';try{seen=sessionStorage.getItem('coin-ver')}catch{}if(v&&v!==VER&&seen!==v){try{sessionStorage.setItem('coin-ver',v)}catch{}save();location.replace('./?v='+v)}}).catch(()=>{});
 if(location.protocol!=='file:'){fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()})}
 }
 </script></body></html>
